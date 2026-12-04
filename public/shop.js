@@ -79,7 +79,7 @@ async function loadLocale() {
   }
   if (locale === "en") return;
   try {
-    const localized = (await api(localeAssets))[locale];
+    const localized = (await api(localeAssets, { cache: "no-cache" }))[locale];
     dictionary = localized.ui;
     categoryNames = localized.categories;
     for (const node of selectAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);

@@ -695,7 +695,7 @@ function swapStorefrontLanguage(language) {
 }
 
 function loadStorefrontDictionary() {
-  dictionaryRequest ??= fetch('/assets/storefront-locales.json')
+  dictionaryRequest ??= fetch('/assets/storefront-locales.json', { cache: 'no-cache' })
     .then(response => response.ok ? response.json() : {})
     .then(dictionary => {
       storefrontDictionary = dictionary;

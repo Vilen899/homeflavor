@@ -282,7 +282,7 @@
       "Enter name.": "Введите имя.",
       "Armenian food, made at home.": "Армянские блюда, приготовленные дома.",
       "Pickup by arrangement": "Самовывоз по договорённости",
-      "Add {name} to cart, {count} already in cart": "Добавить «{name}» в корзину. В корзине уже есть {count} порций.",
+      "Add {name} to cart, {count} already in cart": "Добавить «{name}» в корзину. Порций в корзине: {count}.",
       "Subtotal {total}": "Сумма заказа — {total}",
       "Ordering is temporarily paused. You can keep your cart for later.": "Приём заказов временно приостановлен. Блюда можно оставить в корзине на потом.",
       "Open {label}": "Открыть «{label}»",
