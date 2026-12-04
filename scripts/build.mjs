@@ -1,0 +1,70 @@
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+
+const contentTypes = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+async function collectAssets(directory, prefix = '') {
+  const assets = {};
+  for (const entry of (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+    const source = join(directory, entry.name);
+    const url = prefix + '/' + entry.name;
+    if (entry.isDirectory()) {
+      Object.assign(assets, await collectAssets(source, url));
+    } else if (Object.hasOwn(contentTypes, extname(entry.name))) {
+      assets[url] = [contentTypes[extname(entry.name)], (await readFile(source)).toString('base64')];
+    }
+  }
+  return assets;
+}
+
+const assets = await collectAssets('public');
+for (const path of ['/index.html', '/admin.html', '/assets/logo.svg']) {
+  if (!assets[path]) throw new Error('Missing asset: ' + path);
+}
+
+await rm('dist', { recursive: true, force: true });
+await mkdir('dist/server', { recursive: true });
+await mkdir('dist/.openai', { recursive: true });
+await cp('.openai/hosting.json', 'dist/.openai/hosting.json');
+await cp('migrations', 'dist/drizzle', { recursive: true });
+
+const worker = await readFile('src/worker.js', 'utf8');
+const entry = worker.replace(/export default (?=\{|\w)/, 'const application = ');
+if (entry === worker) throw new Error('Could not locate the worker export');
+
+const bundle = entry + '\nconst assets = ' + JSON.stringify(assets) + `;
+const embeddedAssets = {
+  fetch(request) {
+    const { pathname } = new URL(request.url);
+    const asset = Object.hasOwn(assets, pathname) ? assets[pathname] : null;
+    if (!asset) return new Response('Not found', { status: 404 });
+    const [type, encoded] = asset;
+    const bytes = request.method === 'HEAD' ? null : Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
+    return new Response(bytes, {
+      headers: {
+        'content-type': type,
+        'cache-control': type.startsWith('text/html') ? 'no-cache' : 'public, max-age=3600',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+  },
+};
+export default {
+  fetch(request, env, context) {
+    return application.fetch(request, { ...env, ASSETS: embeddedAssets }, context);
+  },
+};
+`;
+await writeFile('dist/server/index.js', bundle);
+console.log('Built server with ' + Object.keys(assets).length + ' embedded assets');

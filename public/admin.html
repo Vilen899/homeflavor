@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#391b25">
+  <meta name="referrer" content="same-origin">
+  <title>Kitchen dashboard | Apricot &amp; Lavash</title>
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <link rel="stylesheet" href="/admin.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbol" aria-hidden="true">
+    <symbol id="icon-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="icon-orders" viewBox="0 0 24 24"><path d="M7 4h10l3 5v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9l3-5ZM4 9h16m-11 3v1a3 3 0 0 0 6 0v-1"/></symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2V5Zm0 13a2 2 0 0 1 2-2h14M9 7h6m-6 4h5"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m9 4 1-2h4l1 2 2 1 2 .1 2 3-.8 2v3l.8 2-2 3-2 .1-2 1-1 2h-4l-1-2-2-1-2-.1-2-3 .8-2v-3L3 8l2-3 2-.1 2-1Z"/></symbol>
+    <symbol id="icon-external" viewBox="0 0 24 24"><path d="M13 5h6v6m0-6-9 9m7-1v6H5V7h6"/></symbol>
+    <symbol id="icon-signout" viewBox="0 0 24 24"><path d="M11 5H5v14h6m4-11 4 4-4 4m4-4H9"/></symbol>
+    <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2 12s3-6 10-6 10 6 10 6-3 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="icon-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M2 20v-1a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v1m1-15a3 3 0 0 1 0 6m5 9v-1a4 4 0 0 0-3-4"/></symbol>
+    <symbol id="icon-dollar" viewBox="0 0 24 24"><path d="M12 2v20m5-16H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H7"/></symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m5 20 5-5 3 2 4-5 4 5"/></symbol>
+  </svg>
+
+  <section class="entry" id="entry" aria-label="Owner sign-in">
+    <div class="entry-content">
+      <header class="entry-header"><a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="44" height="44"><span>Apricot <i>&amp;</i> Lavash</span></a></header>
+      <div class="entry-inner">
+        <h1>Kitchen dashboard</h1>
+        <p>Sign in to manage your menu, orders and storefront.</p>
+        <form id="login-form">
+          <label for="admin-password">Password</label>
+          <div class="password-box">
+            <input required id="admin-password" name="password" type="password" autocomplete="current-password">
+            <button type="button" id="toggle-password" class="icon-button" aria-label="Show password" aria-pressed="false"><svg><use href="#icon-eye"/></svg></button>
+          </div>
+          <p class="notice error" id="login-error" role="alert" hidden></p>
+          <button type="submit" class="button primary" id="login-button" disabled>Checking access…</button>
+        </form>
+        <a class="return-link" href="/">Back to storefront</a>
+      </div>
+    </div>
+    <div class="entry-visual" aria-hidden="true"></div>
+  </section>
+
+  <div class="workspace" id="workspace" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="42" height="42"><span id="sidebar-brand">Apricot <i>&amp;</i> Lavash</span></a>
+      <nav aria-label="Dashboard" id="dashboard-nav">
+        <button type="button" data-view="overview" aria-current="page"><svg><use href="#icon-overview"/></svg>Overview</button>
+        <button type="button" data-view="orders"><svg><use href="#icon-orders"/></svg>Orders</button>
+        <button type="button" data-view="menu"><svg><use href="#icon-menu"/></svg>Menu</button>
+        <button type="button" data-view="settings"><svg><use href="#icon-settings"/></svg>Settings</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <a href="/" target="_blank" rel="noopener"><svg><use href="#icon-external"/></svg>View storefront</a>
+        <button type="button" id="logout"><svg><use href="#icon-signout"/></svg>Sign out</button>
+      </div>
+    </aside>
+    <main class="dashboard" id="dashboard">
+      <p class="notice" id="dashboard-notice" role="status" hidden></p>
+      <div class="page" id="view-overview">
+        <header class="page-header">
+          <div><h1 tabindex="-1">Overview</h1><p>Storefront activity and sales over the last 30 days.</p></div>
+          <button type="button" id="refresh" class="button"><svg><use href="#icon-refresh"/></svg>Refresh</button>
+        </header>
+        <p class="notice test-notice" id="preview-notice" hidden>Channels without contact details accept test requests. Test requests stay out of your sales totals.</p>
+        <div class="metrics" id="metrics"></div>
+        <div class="analytics">
+          <section class="panel activity-panel">
+            <header><h2>Daily activity</h2><div class="legend"><span>Visits</span><span>Orders</span></div></header>
+            <div id="chart"></div>
+          </section>
+          <section class="panel traffic-panel">
+            <header><h2>Traffic sources</h2></header>
+            <div id="sources"></div>
+          </section>
+        </div>
+        <section class="panel">
+          <header><h2>Recent orders</h2><button type="button" data-view="orders" class="text-button">View all orders</button></header>
+          <div id="recent-orders"></div>
+        </section>
+      </div>
+
+      <div class="page" id="view-orders" hidden>
+        <header class="page-header">
+          <div><h1 tabindex="-1">Orders</h1><p>Review the latest 250 requests and record which orders you’ve confirmed.</p></div>
+        </header>
+        <section class="panel">
+          <div class="toolbar">
+            <label class="search"><svg aria-hidden="true"><use href="#icon-search"/></svg><input type="search" id="order-query" aria-label="Search orders" placeholder="Search orders"></label>
+            <select id="order-status" aria-label="Filter by order status">
+              <option value="">All statuses</option><option value="requested">Requested</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div id="order-list"></div>
+        </section>
+      </div>
+
+      <div class="page" id="view-menu" hidden>
+        <header class="page-header">
+          <div><h1 tabindex="-1">Menu</h1><p>Manage dishes, prices and availability.</p></div>
+          <button type="button" id="add-item" class="button primary"><svg><use href="#icon-plus"/></svg>Add dish</button>
+        </header>
+        <div class="toolbar menu-toolbar">
+          <label class="search"><svg aria-hidden="true"><use href="#icon-search"/></svg><input type="search" id="dish-query" aria-label="Search dishes" placeholder="Search dishes"></label>
+          <select id="dish-category" aria-label="Filter by category"><option value="">All categories</option></select>
+        </div>
+        <div class="dishes" id="dish-list"></div>
+      </div>
+
+      <div class="page" id="view-settings" hidden>
+        <header class="page-header">
+          <div><h1 tabindex="-1">Settings</h1><p>Update your business details and where you receive orders.</p></div>
+        </header>
+        <form id="settings-form" class="settings-form">
+          <section class="panel field-panel">
+            <header><h2>Storefront</h2></header>
+            <div class="fields">
+              <label>Business name<input required name="brand" maxlength="90"></label>
+              <label>Tagline<input name="tagline" maxlength="160"></label>
+              <label class="full">Announcement<input name="announcement" maxlength="220" placeholder="Preorders open for Saturday pickup"></label>
+              <label class="full">Pickup and delivery information<textarea name="fulfillment" maxlength="220" rows="3"></textarea></label>
+            </div>
+          </section>
+          <section class="panel field-panel">
+            <header><h2>Order channels</h2></header>
+            <div class="fields">
+              <label>Order email<input name="email" type="email" maxlength="160" placeholder="orders@yourdomain.com"></label>
+              <label>WhatsApp number<input name="whatsapp" type="tel" maxlength="35" placeholder="+1 555 000 0000"></label>
+              <label>Instagram handle<input name="instagram" maxlength="150" placeholder="@yourkitchen"></label>
+              <label>Facebook page URL<input name="facebook" type="url" maxlength="220" placeholder="https://www.facebook.com/yourkitchen"></label>
+              <p class="field-help full">Add your email, WhatsApp number or Instagram handle to enable that order channel.</p>
+            </div>
+          </section>
+          <section class="panel field-panel">
+            <header><h2>Location and domain</h2></header>
+            <div class="fields">
+              <label>City<input name="city" maxlength="80" autocomplete="address-level2"></label>
+              <label>State<input name="state" maxlength="80" autocomplete="address-level1"></label>
+              <label class="full">Public pickup address<input name="address" maxlength="200" autocomplete="street-address"><span class="field-help">You can share the address privately after confirming the order.</span></label>
+              <label class="full">Connected domain<input name="domain" maxlength="220" inputmode="url" placeholder="yourdomain.com"><span class="field-help">Use your domain here after connecting it to the storefront. Search engines use it as your preferred URL.</span></label>
+            </div>
+          </section>
+          <p class="notice error" id="settings-error" role="alert" hidden></p>
+          <div><button type="submit" class="button primary">Save settings</button></div>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="dish-dialog" aria-labelledby="dish-dialog-title">
+    <form id="dish-form">
+      <header class="dialog-header">
+        <h2 id="dish-dialog-title">Add dish</h2>
+        <button class="icon-button" type="button" data-close aria-label="Close"><svg><use href="#icon-close"/></svg></button>
+      </header>
+      <div class="dialog-body fields">
+        <label class="full">Dish name<input required name="name" maxlength="100"></label>
+        <label>Category<input required name="category" maxlength="45" list="categories"></label>
+        <datalist id="categories"></datalist>
+        <label>Price in USD<input required name="price" inputmode="decimal" type="number" min="0" max="10000" step="0.01" placeholder="15.00"></label>
+        <label class="full">Description<textarea name="description" rows="3" maxlength="500"></textarea></label>
+        <div class="full photo-picker">
+          <img id="dish-photo-preview" alt="Dish photo preview" referrerpolicy="no-referrer" hidden>
+          <div id="dish-photo-placeholder" class="photo-placeholder"><svg aria-hidden="true"><use href="#icon-photo"/></svg></div>
+          <div class="photo-inputs">
+            <label>Photo URL or asset path<input name="image" maxlength="2048" placeholder="https://…"></label>
+            <label class="file-label">Upload photo<input type="file" id="dish-photo-file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"></label>
+            <p id="photo-file-state" class="field-help" role="status" hidden></p>
+            <button type="button" class="text-button" id="remove-photo" hidden>Remove photo</button>
+          </div>
+        </div>
+        <label>Display order<input name="sortOrder" type="number" min="0" max="10000" step="1" value="0"></label>
+        <div class="checkboxes"><label><input type="checkbox" name="available">Available to order</label><label><input type="checkbox" name="featured">Featured dish</label></div>
+        <p class="notice error full" id="dish-error" role="alert" hidden></p>
+      </div>
+      <footer class="dialog-actions">
+        <button type="button" class="button danger" id="delete-item" hidden>Delete dish</button>
+        <button type="button" class="button" data-close>Cancel</button>
+        <button type="submit" class="button primary" id="save-item">Save dish</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="order-dialog" aria-labelledby="order-dialog-title">
+    <form id="order-form">
+      <header class="dialog-header">
+        <h2 id="order-dialog-title">Order details</h2>
+        <button class="icon-button" type="button" data-close aria-label="Close"><svg><use href="#icon-close"/></svg></button>
+      </header>
+      <div class="dialog-body">
+        <div id="order-details"></div>
+        <label>Order status<select name="status">
+          <option value="requested">Requested</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option>
+        </select></label>
+        <p class="notice error" id="order-error" role="alert" hidden></p>
+      </div>
+      <footer class="dialog-actions">
+        <button type="button" class="button" data-close>Close</button>
+        <button type="submit" class="button primary">Save status</button>
+      </footer>
+    </form>
+  </dialog>
+  <noscript><p class="notice error">Enable JavaScript to use the kitchen dashboard.</p></noscript>
+</body>
+</html>

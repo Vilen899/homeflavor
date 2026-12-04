@@ -1,0 +1,642 @@
+const $ = (selector, scope = document) => scope.querySelector(selector);
+const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const formatMoney = cents => money.format((Number(cents) || 0) / 100);
+const count = new Intl.NumberFormat('en-US');
+const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const localDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+const statusLabels = { requested: 'Requested', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' };
+const channelLabels = { email: 'Email', whatsapp: 'WhatsApp', instagram: 'Instagram' };
+const views = ['overview', 'orders', 'menu', 'settings'];
+const settingsForm = $('#settings-form');
+const dishDialog = $('#dish-dialog');
+const dishForm = $('#dish-form');
+const orderDialog = $('#order-dialog');
+const orderForm = $('#order-form');
+const loginForm = $('#login-form');
+const loginButton = $('#login-button');
+const fileInput = $('#dish-photo-file');
+let state;
+let dishId;
+let orderId;
+let uploadedPhoto = '';
+let photoVersion = 0;
+let photoPreparing = false;
+
+class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function api(path, method = 'GET', payload) {
+  let response;
+  try {
+    response = await fetch('/api/admin/' + path, {
+      method,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: payload === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: payload === undefined ? undefined : JSON.stringify(payload),
+    });
+  } catch {
+    throw new ApiError(0, 'Connection lost. Try again when your connection is back.');
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = data?.error || 'The kitchen dashboard is temporarily unavailable. Please try again.';
+    throw new ApiError(response.status, message);
+  }
+  return data;
+}
+
+function text(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[character]));
+}
+
+function icon(name) {
+  return '<svg aria-hidden="true"><use href="#icon-' + name + '"/></svg>';
+}
+
+function photoSource(value) {
+  if (typeof value !== 'string') return '';
+  if (/^\/assets\/[a-z\d./_-]+$/i.test(value) && !value.includes('//') && !value.split('/').includes('..')) return value;
+  if (/^data:image\/(webp|jpeg|png);base64,[a-z0-9+/=]+$/i.test(value)) return value;
+  try {
+    if (new URL(value).protocol === 'https:') return value;
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function notice(element, message = '', isError = false) {
+  element.textContent = message;
+  element.hidden = !message;
+  element.classList.toggle('error', isError);
+}
+
+function feedback(message, isError = false) {
+  notice($('#dashboard-notice'), message, isError);
+}
+
+function markBusy(form, busy) {
+  form.dataset.busy = String(busy);
+  form.setAttribute('aria-busy', String(busy));
+  for (const control of $$('button', form)) control.disabled = busy;
+  if (form === dishForm && photoPreparing) $('#save-item').disabled = true;
+}
+
+function showLogin(message = '') {
+  for (const dialog of $$('dialog[open]')) dialog.close();
+  state = null;
+  $('#workspace').hidden = true;
+  $('#entry').hidden = false;
+  loginButton.textContent = 'Sign in';
+  markBusy(loginForm, false);
+  notice($('#login-error'), message, Boolean(message));
+  $('#admin-password').value = '';
+}
+
+function showDashboard(data) {
+  state = data;
+  $('#entry').hidden = true;
+  $('#workspace').hidden = false;
+  feedback('');
+  renderSettings();
+  renderDashboard();
+  goToView(location.hash.slice(1));
+}
+
+function adminError(error, target = $('#dashboard-notice')) {
+  if (error.status === 401) {
+    showLogin('Your session expired. Sign in to continue.');
+    $('#admin-password').focus();
+    return;
+  }
+  notice(target, error.message, true);
+}
+
+function goToView(view, moveFocus = false) {
+  const name = views.includes(view) ? view : 'overview';
+  for (const key of views) $('#view-' + key).hidden = key !== name;
+  for (const button of $$('#dashboard-nav button')) {
+    if (button.dataset.view === name) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  if (moveFocus) {
+    feedback('');
+    $('#view-' + name + ' h1').focus();
+  }
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-view]');
+  if (!button || !state) return;
+  const name = button.dataset.view;
+  history.replaceState(null, '', '#' + name);
+  goToView(name, true);
+});
+window.addEventListener('hashchange', () => {
+  if (state) goToView(location.hash.slice(1), true);
+});
+
+$('#toggle-password').addEventListener('click', event => {
+  const button = event.currentTarget;
+  const password = $('#admin-password');
+  const makeVisible = password.type === 'password';
+  password.type = makeVisible ? 'text' : 'password';
+  button.setAttribute('aria-pressed', String(makeVisible));
+  button.setAttribute('aria-label', makeVisible ? 'Hide password' : 'Show password');
+});
+
+loginForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  notice($('#login-error'));
+  markBusy(loginForm, true);
+  loginButton.textContent = 'Signing in…';
+  try {
+    await api('login', 'POST', { password: $('#admin-password').value });
+    showDashboard(await api('dashboard'));
+    goToView(location.hash.slice(1), true);
+  } catch (error) {
+    const message = error.status === 401 ? 'That password did not match. Try again.' : accessMessage(error);
+    notice($('#login-error'), message, true);
+  } finally {
+    markBusy(loginForm, false);
+    loginButton.textContent = 'Sign in';
+    loginForm.reset();
+  }
+});
+
+function accessMessage(error) {
+  if (error.status === 503 && error.message === 'The owner sign-in is not set up yet.') return 'Owner sign-in is unavailable. Ask the site administrator to configure access.';
+  return error.message;
+}
+
+$('#logout').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await api('logout', 'POST');
+    showLogin();
+    $('#admin-password').focus();
+  } catch (error) {
+    adminError(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$('#refresh').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    state = await api('dashboard');
+    renderDashboard();
+    feedback('Dashboard updated.');
+  } catch (error) {
+    adminError(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function renderDashboard() {
+  const brand = state.settings.brand;
+  $('#sidebar-brand').textContent = brand;
+  document.title = 'Kitchen dashboard | ' + brand;
+  $('#preview-notice').hidden = !state.settings.previewOrders;
+  renderStats();
+  renderOrders();
+  updateCategories();
+  renderDishes();
+}
+
+function renderStats() {
+  const stats = state.stats;
+  const days = Number(stats.periodDays) || 30;
+  const cards = [
+    ['Page views', count.format(stats.visits), 'Last ' + days + ' days', 'eye'],
+    ['Visitors', count.format(stats.visitors), 'Unique browser sessions', 'users'],
+    ['Orders', count.format(stats.orders), 'Last ' + days + ' days', 'orders'],
+    ['Requested value', formatMoney(stats.requestedCents), 'Awaiting confirmation', 'dollar'],
+    ['Confirmed sales', formatMoney(stats.confirmedCents), 'Confirmed and completed', 'dollar'],
+  ];
+  $('#metrics').innerHTML = cards.map(([title, value, caption, symbol]) =>
+    '<article class="metric"><div class="metric-head"><span>' + title + '</span>' + icon(symbol) +
+    '</div><strong>' + text(value) + '</strong><p>' + caption + '</p></article>').join('');
+
+  const visitDays = stats.byDay || [];
+  const maximum = Math.max(1, ...visitDays.flatMap(day => [Number(day.visits), Number(day.orders)]));
+  if (visitDays.some(day => day.visits || day.orders)) {
+    const plot = document.createElement('div');
+    plot.className = 'plot';
+    plot.setAttribute('aria-label', 'Daily visits and orders for the last ' + days + ' days');
+    plot.setAttribute('role', 'list');
+    for (const day of visitDays) {
+      const column = document.createElement('div');
+      column.className = 'plot-day';
+      column.setAttribute('role', 'listitem');
+      column.title = labelDate(day.date) + ' · ' + day.visits + ' visits · ' + day.orders + ' orders';
+      column.setAttribute('aria-label', column.title);
+      for (const key of ['visits', 'orders']) {
+        const bar = document.createElement('div');
+        bar.className = key === 'orders' ? 'bar order' : 'bar';
+        bar.style.height = 100 * Number(day[key]) / maximum + '%';
+        column.append(bar);
+      }
+      plot.append(column);
+    }
+    $('#chart').innerHTML = '<div class="chart"><div class="chart-labels"><span>' +
+      text(labelDate(visitDays[0].date)) + '</span><span>' +
+      text(labelDate(visitDays.at(-1).date)) + '</span></div></div>';
+    $('.chart', $('#chart')).prepend(plot);
+  } else {
+    $('#chart').innerHTML = '<p class="empty">Daily visits and orders will appear here as customers use the storefront.</p>';
+  }
+
+  const sources = stats.bySource || [];
+  if (!sources.length) {
+    $('#sources').innerHTML = '<p class="empty">Referral sources will appear after your first visits.</p>';
+    return;
+  }
+  const list = document.createElement('ol');
+  list.className = 'source-list';
+  const visits = Math.max(1, stats.visits, ...sources.map(source => source.visits));
+  for (const source of sources) {
+    const item = document.createElement('li');
+    const label = source.source.toLowerCase() === 'direct' ? 'Direct or unknown' : source.source;
+    item.innerHTML = '<div class="source-caption"><span>' + text(label) + '</span><strong>' +
+      count.format(source.visits) + '</strong></div><div class="source-track"><div class="source-bar"></div></div>';
+    $('.source-bar', item).style.width = 100 * Number(source.visits) / visits + '%';
+    list.append(item);
+  }
+  $('#sources').replaceChildren(list);
+}
+
+function labelDate(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isFinite(date.valueOf()) ? shortDate.format(date) : '';
+}
+
+function orderDate(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isFinite(date.valueOf()) ? localDate.format(date) : '';
+}
+
+function orderNumber(order) {
+  return order.number ?? order.id;
+}
+
+function orderTable(orders, empty) {
+  if (!orders.length) return '<p class="empty">' + text(empty) + '</p>';
+  const rows = orders.map(order => {
+    const number = text(orderNumber(order));
+    const previewPill = order.preview ? ' <span class="pill test">Test</span>' : '';
+    const status = statusLabels[order.status] || 'Requested';
+    return '<tr><td><strong>' + number + '</strong>' + previewPill +
+      '</td><td class="name-cell">' + text(order.name || 'Guest') + '</td><td>' + text(orderDate(order.createdAt)) +
+      '</td><td>' + text(channelLabels[order.channel] || 'Storefront') + '</td><td><span class="pill ' +
+      (statusLabels[order.status] ? order.status : 'requested') + '">' + status + '</span></td><td>' +
+      formatMoney(order.totalCents) + '</td><td><button type="button" class="text-button" data-order="' +
+      text(order.id) + '" aria-label="View order ' + number + '">View</button></td></tr>';
+  }).join('');
+  return '<div class="table-frame" tabindex="0" aria-label="Orders table"><table><thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Date</th>' +
+    '<th scope="col">Channel</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Details</th></tr></thead><tbody>' +
+    rows + '</tbody></table></div>';
+}
+
+function renderOrders() {
+  $('#recent-orders').innerHTML = orderTable(state.orders.slice(0, 5), 'New order requests will appear here.');
+  filterOrders();
+}
+
+function filterOrders() {
+  const query = $('#order-query').value.trim().toLowerCase();
+  const status = $('#order-status').value;
+  const matching = state.orders.filter(order =>
+    (!status || order.status === status) &&
+    [orderNumber(order), order.name, order.contact, channelLabels[order.channel]]
+      .some(value => String(value ?? '').toLowerCase().includes(query)));
+  $('#order-list').innerHTML = orderTable(matching, state.orders.length ? 'No orders match these filters.' : 'There are no order requests yet.');
+}
+
+$('#order-query').addEventListener('input', filterOrders);
+$('#order-status').addEventListener('change', filterOrders);
+
+function showOrder(order) {
+  orderId = order.id;
+  $('#order-dialog-title').textContent = 'Order ' + orderNumber(order);
+  const preview = order.preview
+    ? '<p class="notice">Test order. Delivery is disabled in test mode, and this order is excluded from sales totals.</p>'
+    : '<p class="field-help">Confirm the request here once you have agreed on the order with the customer.</p>';
+  const meta = [['Customer', order.name || 'Guest'], ['Contact', order.contact || '—'],
+    ['Received', orderDate(order.createdAt)], ['Order channel', channelLabels[order.channel] || 'Storefront']];
+  const lines = (order.items || []).map(item => '<li><span>' + count.format(item.quantity) + ' × ' +
+    text(item.name) + '</span><span>' + formatMoney(item.quantity * item.priceCents) + '</span></li>').join('');
+  $('#order-details').innerHTML = preview + '<dl class="order-meta">' + meta.map(([name, value]) =>
+    '<div><dt>' + name + '</dt><dd>' + text(value) + '</dd></div>').join('') +
+    '</dl>' + (order.note ? '<p class="order-note">' + text(order.note) + '</p>' : '') +
+    '<ul class="order-items">' + lines + '</ul><div class="order-total"><span>Order total</span><strong>' +
+    formatMoney(order.totalCents) + '</strong></div>';
+  orderForm.elements.status.value = order.status;
+  notice($('#order-error'));
+  orderDialog.showModal();
+}
+
+for (const container of ['#recent-orders', '#order-list']) {
+  $(container).addEventListener('click', event => {
+    const button = event.target.closest('[data-order]');
+    const order = button && state.orders.find(value => String(value.id) === button.dataset.order);
+    if (order) showOrder(order);
+  });
+}
+
+orderForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  markBusy(orderForm, true);
+  notice($('#order-error'));
+  try {
+    const { order } = await api('orders/' + encodeURIComponent(orderId), 'PATCH', { status: orderForm.elements.status.value });
+    state.orders = state.orders.map(current => current.id === order.id ? order : current);
+    renderOrders();
+    orderDialog.close();
+    feedback('Order status updated.');
+    try {
+      const refreshed = await api('dashboard');
+      if (state) {
+        state.stats = refreshed.stats;
+        renderStats();
+      }
+    } catch (error) {
+      adminError(error);
+    }
+  } catch (error) {
+    adminError(error, $('#order-error'));
+  } finally {
+    markBusy(orderForm, false);
+  }
+});
+
+function sortedCategories() {
+  return [...new Set(state.items.map(item => item.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
+function updateCategories() {
+  const select = $('#dish-category');
+  const selected = select.value;
+  const categories = sortedCategories();
+  select.replaceChildren(new Option('All categories', ''), ...categories.map(name => new Option(name, name)));
+  if (categories.includes(selected)) select.value = selected;
+  const suggestions = [...new Set([...categories, 'Mains', 'Bakery', 'Desserts', 'Sides'])];
+  $('#categories').replaceChildren(...suggestions.map(name => new Option(name, name)));
+}
+
+function renderDishes() {
+  const query = $('#dish-query').value.trim().toLowerCase();
+  const category = $('#dish-category').value;
+  const items = state.items.filter(item => (!category || item.category === category) &&
+    [item.name, item.description, item.category].some(value => String(value || '').toLowerCase().includes(query)));
+  if (!items.length) {
+    $('#dish-list').innerHTML = '<p class="empty">' +
+      (state.items.length ? 'No dishes match these filters.' : 'Add your first dish to start building the menu.') + '</p>';
+    return;
+  }
+  $('#dish-list').innerHTML = items.map(item => {
+    const image = photoSource(item.image);
+    const placeholder = '<div class="photo-placeholder"' + (image ? ' hidden' : '') + '>' + icon('photo') + '</div>';
+    const photo = image ? '<img src="' + text(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '';
+    return '<article class="dish">' + photo + placeholder + '<div class="dish-body"><div class="dish-head"><h2>' +
+      text(item.name) + '</h2><strong>' + formatMoney(item.priceCents) + '</strong></div><p>' + text(item.category) +
+      '</p><div class="dish-footer"><div class="dish-badges">' +
+      (item.available ? '<span class="pill available">Available</span>' : '<span class="pill unavailable">Unavailable</span>') +
+      (item.featured ? '<span class="pill">Featured</span>' : '') + '</div><button type="button" class="text-button" data-dish="' +
+      text(item.id) + '" aria-label="Edit ' + text(item.name) + '">Edit</button></div></div></article>';
+  }).join('');
+  for (const image of $$('.dish > img')) {
+    image.addEventListener('error', () => {
+      image.hidden = true;
+      image.nextElementSibling.hidden = false;
+    }, { once: true });
+  }
+}
+
+$('#dish-query').addEventListener('input', renderDishes);
+$('#dish-category').addEventListener('change', renderDishes);
+
+function renderPreview(value) {
+  const source = photoSource(value);
+  const image = $('#dish-photo-preview');
+  image.hidden = !source;
+  $('#dish-photo-placeholder').hidden = Boolean(source);
+  $('#remove-photo').hidden = !source;
+  if (source) image.src = source;
+  else image.removeAttribute('src');
+}
+
+$('#dish-photo-preview').addEventListener('error', () => {
+  $('#dish-photo-preview').hidden = true;
+  $('#dish-photo-placeholder').hidden = false;
+});
+
+function showDish(item) {
+  dishId = item?.id;
+  dishForm.reset();
+  photoVersion += 1;
+  photoPreparing = false;
+  uploadedPhoto = item?.image?.startsWith('data:') ? item.image : '';
+  $('#dish-dialog-title').textContent = item ? 'Edit dish' : 'Add dish';
+  $('#delete-item').hidden = !item;
+  const fields = dishForm.elements;
+  fields.name.value = item?.name || '';
+  fields.description.value = item?.description || '';
+  fields.category.value = item?.category || '';
+  fields.price.value = item ? (item.priceCents / 100).toFixed(2) : '';
+  fields.image.value = uploadedPhoto ? '' : item?.image || '';
+  fields.sortOrder.value = item?.sortOrder ?? 0;
+  fields.available.checked = item ? item.available : true;
+  fields.featured.checked = Boolean(item?.featured);
+  notice($('#photo-file-state'), uploadedPhoto ? 'Uploaded photo.' : '');
+  notice($('#dish-error'));
+  renderPreview(item?.image);
+  markBusy(dishForm, false);
+  dishDialog.showModal();
+}
+
+$('#add-item').addEventListener('click', () => showDish());
+$('#dish-list').addEventListener('click', event => {
+  const button = event.target.closest('[data-dish]');
+  const item = button && state.items.find(value => String(value.id) === button.dataset.dish);
+  if (item) showDish(item);
+});
+
+function usePhotoUrl() {
+  photoVersion += 1;
+  photoPreparing = false;
+  uploadedPhoto = '';
+  fileInput.value = '';
+  notice($('#photo-file-state'));
+  if (dishForm.dataset.busy !== 'true') $('#save-item').disabled = false;
+  renderPreview(dishForm.elements.image.value.trim());
+}
+
+dishForm.elements.image.addEventListener('input', usePhotoUrl);
+$('#remove-photo').addEventListener('click', () => {
+  dishForm.elements.image.value = '';
+  usePhotoUrl();
+  dishForm.elements.image.focus();
+});
+
+async function resizePhoto(file) {
+  if (file.size > 20_000_000) throw new Error('Choose a photo smaller than 20 MB.');
+  const preview = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = preview;
+    await image.decode().catch(() => { throw new Error('Choose a photo your browser can open, such as JPEG, PNG or WebP.'); });
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    for (const limit of [950, 720, 500]) {
+      const scale = Math.min(1, limit / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      context.fillStyle = '#fffdf9';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      let encoded = canvas.toDataURL('image/webp', 0.79);
+      if (!encoded.startsWith('data:image/webp')) encoded = canvas.toDataURL('image/jpeg', 0.76);
+      if (encoded.length <= 345_000) return encoded;
+    }
+    throw new Error('This photo could not be resized. Choose a smaller image.');
+  } finally {
+    URL.revokeObjectURL(preview);
+  }
+}
+
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  const version = ++photoVersion;
+  photoPreparing = true;
+  $('#save-item').disabled = true;
+  notice($('#photo-file-state'), 'Preparing photo…');
+  try {
+    const image = await resizePhoto(file);
+    if (version !== photoVersion) return;
+    uploadedPhoto = image;
+    dishForm.elements.image.value = '';
+    notice($('#photo-file-state'), 'Photo ready to save.');
+    renderPreview(image);
+  } catch (error) {
+    if (version !== photoVersion) return;
+    fileInput.value = '';
+    notice($('#photo-file-state'), error.message, true);
+  } finally {
+    if (version === photoVersion) {
+      photoPreparing = false;
+      if (dishForm.dataset.busy !== 'true') $('#save-item').disabled = false;
+    }
+  }
+});
+
+dishForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (photoPreparing) return;
+  notice($('#dish-error'));
+  const fields = dishForm.elements;
+  const item = {
+    name: fields.name.value.trim(),
+    description: fields.description.value.trim(),
+    category: fields.category.value.trim(),
+    priceCents: Math.round(Number(fields.price.value) * 100),
+    image: uploadedPhoto || fields.image.value.trim(),
+    available: fields.available.checked,
+    featured: fields.featured.checked,
+    sortOrder: Number(fields.sortOrder.value) || 0,
+  };
+  if (item.image && !photoSource(item.image)) {
+    notice($('#dish-error'), 'Enter an HTTPS photo URL, a storefront asset path or upload a photo.', true);
+    fields.image.focus();
+    return;
+  }
+  markBusy(dishForm, true);
+  try {
+    const method = dishId ? 'PUT' : 'POST';
+    const path = dishId ? 'items/' + encodeURIComponent(dishId) : 'items';
+    const { item: saved } = await api(path, method, item);
+    state.items = [...state.items.filter(current => current.id !== saved.id), saved]
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+    updateCategories();
+    renderDishes();
+    dishDialog.close();
+    feedback('Dish saved.');
+  } catch (error) {
+    adminError(error, $('#dish-error'));
+  } finally {
+    markBusy(dishForm, false);
+  }
+});
+
+$('#delete-item').addEventListener('click', async () => {
+  const dish = state.items.find(item => item.id === dishId);
+  if (!dish || !window.confirm('Delete “' + dish.name + '” from the menu?')) return;
+  markBusy(dishForm, true);
+  notice($('#dish-error'));
+  try {
+    await api('items/' + encodeURIComponent(dishId), 'DELETE');
+    state.items = state.items.filter(item => item.id !== dishId);
+    updateCategories();
+    renderDishes();
+    dishDialog.close();
+    feedback('Dish deleted.');
+  } catch (error) {
+    adminError(error, $('#dish-error'));
+  } finally {
+    markBusy(dishForm, false);
+  }
+});
+
+function renderSettings() {
+  for (const field of $$('input,textarea', settingsForm)) {
+    field.value = state.settings[field.name] ?? '';
+  }
+}
+
+settingsForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  markBusy(settingsForm, true);
+  notice($('#settings-error'));
+  const values = Object.fromEntries(new FormData(settingsForm));
+  try {
+    const { settings } = await api('settings', 'PUT', values);
+    state.settings = settings;
+    renderSettings();
+    renderDashboard();
+    feedback('Settings saved.');
+  } catch (error) {
+    adminError(error, $('#settings-error'));
+  } finally {
+    markBusy(settingsForm, false);
+  }
+});
+
+for (const dialog of $$('dialog')) {
+  dialog.addEventListener('cancel', event => {
+    if ($('form', dialog).dataset.busy === 'true') event.preventDefault();
+  });
+  for (const closer of $$('[data-close]', dialog)) {
+    closer.addEventListener('click', () => dialog.close());
+  }
+}
+
+try {
+  showDashboard(await api('dashboard'));
+} catch (error) {
+  showLogin(error.status === 401 ? '' : accessMessage(error));
+}

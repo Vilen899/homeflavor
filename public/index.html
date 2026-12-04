@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apricot & Lavash | Armenian Home Cooking</title>
+  <meta name="description" content="Explore the Apricot &amp; Lavash menu for homemade Armenian food, from grilled khorovats and grape leaf tolma to fresh lahmajun and gata.">
+  <meta name="theme-color" content="#f8f2e9">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Apricot &amp; Lavash | Armenian Home Cooking">
+  <meta property="og:description" content="Armenian home cooking for your table. Browse the menu and build an order.">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- store-canonical -->
+  <!-- store-schema -->
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/fonts.css">
+  <link rel="stylesheet" href="/shop.css">
+  <script src="/shop.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="icon-bag" viewBox="0 0 24 24"><path d="M5 8h14l.9 12H4.1L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2"/></symbol>
+    <symbol id="icon-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></symbol>
+    <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M20 11.7a8 8 0 0 1-8 8 8.6 8.6 0 0 1-3.6-.8l-4 1 .9-3.9a8 8 0 1 1 14.7-4.3Z"/><path d="M9 9.2c.3 2 1.8 3.7 4.8 4.9"/></symbol>
+    <symbol id="icon-camera" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="3.5"/><path d="M17.2 7h.1"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+  </svg>
+
+  <header class="site-header" id="top">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Apricot &amp; Lavash home">
+        <img class="brand-mark" src="/assets/logo.svg" width="42" height="42" alt="">
+        <span data-brand>Apricot &amp; Lavash</span>
+      </a>
+      <nav class="header-nav" aria-label="Main navigation">
+        <a href="#menu">Menu</a>
+        <a href="#our-kitchen">Our kitchen</a>
+        <a href="#how-to-order">How to order</a>
+      </nav>
+      <button class="cart-trigger" id="open-cart" type="button" aria-haspopup="dialog">
+        <svg class="icon" aria-hidden="true"><use href="#icon-bag"></use></svg>
+        <span>Cart</span><span class="cart-count" id="cart-count">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-media">
+        <img src="/assets/hero.webp" alt="An Armenian table with grilled meat, grape leaf tolma, lavash, and fresh herbs" width="1440" height="960" fetchpriority="high">
+      </div>
+      <div class="wrap hero-content">
+        <div class="hero-copy">
+          <p class="eyebrow hero-eyebrow"><span></span> Armenian home cooking</p>
+          <h1 id="hero-title">From our kitchen <em>to your table.</em></h1>
+          <p class="hero-description">Hand-rolled tolma, bread from the oven, and Armenian favorites made for sharing. Choose something to bring to your table.</p>
+          <div class="hero-actions">
+            <a class="button button-apricot" href="#menu">Explore the menu</a>
+            <a class="hero-link" href="#how-to-order">How to order</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="menu-section" id="menu" aria-labelledby="menu-title">
+      <div class="wrap">
+        <div class="section-intro">
+          <p class="eyebrow section-kicker">The menu</p>
+          <h2 id="menu-title">On the table</h2>
+          <p class="section-description">Armenian favorites for a little lunch, a family dinner, or a table full of friends.</p>
+          <p class="sample-label" id="sample-label">Sample menu with illustrative photos</p>
+        </div>
+        <div class="filters" id="menu-filters" role="group" aria-label="Filter menu">
+          <button class="filter" type="button" aria-pressed="true" data-category="">All dishes</button>
+          <button class="filter" type="button" aria-pressed="false" data-category="Mains">Mains</button>
+          <button class="filter" type="button" aria-pressed="false" data-category="Bakery">Bakery</button>
+          <button class="filter" type="button" aria-pressed="false" data-category="Desserts">Desserts</button>
+          <button class="filter" type="button" aria-pressed="false" data-category="Sides">Sides</button>
+        </div>
+        <noscript><p class="menu-notice">Enable JavaScript to build a cart.</p></noscript>
+        <p class="menu-notice" id="menu-notice" hidden></p>
+        <div class="menu-grid" id="menu-grid">
+          <!-- store-menu-start -->
+          <article class="menu-card" data-id="khorovats" data-category="Mains" data-price="2400">
+            <img class="dish-photo" src="/assets/khorovats.webp" loading="lazy" alt="Grilled beef khorovats with herbs and sliced onion" width="800" height="600">
+            <div class="card-body"><p class="card-category">Mains</p><h3>Armenian Beef Khorovats</h3><p class="card-description">Marinated, char-grilled beef with lavash and herb-tossed onions.</p><div class="card-bottom"><span class="price">$24</span><button type="button" class="add-button" data-add="khorovats" aria-label="Add Armenian Beef Khorovats to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
+          </article>
+          <article class="menu-card" data-id="tolma" data-category="Mains" data-price="1800">
+            <img class="dish-photo" src="/assets/tolma.webp" loading="lazy" alt="Rolled grape leaf tolma with fresh herbs" width="800" height="600">
+            <div class="card-body"><p class="card-category">Mains</p><h3>Grape Leaf Tolma</h3><p class="card-description">Tender grape leaves rolled around seasoned beef, rice, and herbs.</p><div class="card-bottom"><span class="price">$18</span><button type="button" class="add-button" data-add="tolma" aria-label="Add Grape Leaf Tolma to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
+          </article>
+          <article class="menu-card" data-id="lahmajun" data-category="Bakery" data-price="1200">
+            <img class="dish-photo" src="/assets/lahmajun.webp" loading="lazy" alt="Thin baked lahmajun with a spiced topping and lemon" width="800" height="600">
+            <div class="card-body"><p class="card-category">Bakery</p><h3>Lahmajun</h3><p class="card-description">Crisp, thin flatbread topped with spiced beef, peppers, and parsley.</p><div class="card-bottom"><span class="price">$12</span><button type="button" class="add-button" data-add="lahmajun" aria-label="Add Lahmajun to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
+          </article>
+          <article class="menu-card" data-id="jingyalov" data-category="Bakery" data-price="1100">
+            <img class="dish-photo" src="/assets/jingyalov.webp" loading="lazy" alt="Armenian jingyalov hats flatbread with a fresh herb filling" width="800" height="600">
+            <div class="card-body"><p class="card-category">Bakery</p><h3>Jingyalov Hats</h3><p class="card-description">Griddled flatbread filled with a fragrant mix of fresh greens and herbs.</p><div class="card-bottom"><span class="price">$11</span><button type="button" class="add-button" data-add="jingyalov" aria-label="Add Jingyalov Hats to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
+          </article>
+          <article class="menu-card" data-id="gata" data-category="Desserts" data-price="1000">
+            <img class="dish-photo" src="/assets/gata.webp" loading="lazy" alt="Sliced Armenian gata pastry with golden crust" width="800" height="600">
+            <div class="card-body"><p class="card-category">Desserts</p><h3>Armenian Gata</h3><p class="card-description">Golden, buttery pastry with a sweet crumb filling, made for a cup of coffee.</p><div class="card-bottom"><span class="price">$10</span><button type="button" class="add-button" data-add="gata" aria-label="Add Armenian Gata to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
+          </article>
+          <article class="menu-card" data-id="salad" data-category="Sides" data-price="900">
+            <img class="dish-photo" src="/assets/salad.webp" loading="lazy" alt="A salad of pomegranate, fresh herbs, and vegetables" width="800" height="600">
+            <div class="card-body"><p class="card-category">Sides</p><h3>Pomegranate &amp; Herb Salad</h3><p class="card-description">Fresh greens and herbs with bright pomegranate and a lemon dressing.</p><div class="card-bottom"><span class="price">$9</span><button type="button" class="add-button" data-add="salad" aria-label="Add Pomegranate &amp; Herb Salad to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
+          </article>
+          <!-- store-menu-end -->
+        </div>
+      </div>
+    </section>
+
+    <section class="kitchen-section" id="our-kitchen" aria-labelledby="kitchen-title">
+      <div class="wrap kitchen-layout">
+        <img class="kitchen-photo" src="/assets/story.webp" alt="Lavash and fresh Armenian flatbreads on a kitchen table" width="1000" height="850" loading="lazy" id="kitchen-photo">
+        <div class="kitchen-copy">
+          <p class="eyebrow section-kicker">Our kitchen</p>
+          <h2 id="kitchen-title">There’s room<br> at <em>our table.</em></h2>
+          <p>In an Armenian home, there’s always another plate to set out. That feeling is what inspired <span data-brand>Apricot &amp; Lavash</span>, a home kitchen cooking Armenian favorites to order.</p>
+          <p id="kitchen-location" class="location" hidden><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><span></span></p>
+          <p lang="hy" class="armenian-signature">Անուշ լինի։</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="order-section" id="how-to-order" aria-labelledby="order-title">
+      <div class="wrap order-layout">
+        <div>
+          <p class="eyebrow order-kicker">How to order</p>
+          <h2 id="order-title">Dinner, <em>sorted.</em></h2>
+          <a class="button button-apricot" href="#menu">Choose your dishes</a>
+        </div>
+        <ol class="order-steps">
+          <li><strong>Pick your dishes</strong><span>Add what you’d like to your cart and adjust the quantities.</span></li>
+          <li><strong>Send your request</strong><span>Choose WhatsApp, email, or Instagram in your cart, then send the prepared message.</span></li>
+          <li><strong>Arrange pickup</strong><span>We’ll confirm availability and agree on a pickup time with you.</span></li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <a class="brand" href="#top">
+          <img class="brand-mark" src="/assets/logo.svg" width="38" height="38" alt="">
+          <span data-brand>Apricot &amp; Lavash</span>
+        </a>
+        <p id="footer-tagline">Armenian food, made at home.</p>
+      </div>
+      <div class="footer-address" id="footer-address" hidden></div>
+      <nav class="footer-links" aria-label="Footer navigation">
+        <a href="#menu">Menu</a>
+        <a href="#how-to-order">Ordering</a>
+        <a id="footer-email" hidden>Email</a>
+        <a id="footer-whatsapp" hidden target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a id="footer-instagram" hidden target="_blank" rel="noopener noreferrer">Instagram</a>
+        <a id="footer-facebook" hidden target="_blank" rel="noopener noreferrer">Facebook</a>
+        <a class="owner-link" href="/admin">Owner login</a>
+      </nav>
+    </div>
+  </footer>
+
+  <div class="toast" id="cart-toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog class="cart-drawer" id="cart-drawer" aria-labelledby="cart-title">
+    <div class="drawer-layout">
+      <div class="drawer-header">
+        <h2 id="cart-title">Your cart</h2>
+        <button class="close-button" id="close-cart" type="button" aria-label="Close cart" autofocus><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button>
+      </div>
+      <div class="drawer-content" id="cart-panel">
+        <p class="drawer-empty" id="cart-empty">Your cart is empty.</p>
+        <div id="cart-list" class="cart-list"></div>
+        <div id="cart-summary" class="cart-summary" hidden>
+          <div class="subtotal"><span>Subtotal</span><strong id="cart-total">$0.00</strong></div>
+          <p>Availability and pickup details are confirmed by the kitchen.</p>
+          <button class="button button-wine full-width" id="continue-order" type="button">Continue to order</button>
+        </div>
+        <button id="browse-menu" class="button button-wine" type="button">Browse the menu</button>
+      </div>
+      <div class="drawer-content" id="checkout-panel" hidden>
+        <button type="button" class="back-link" id="back-to-cart">Back to cart</button>
+        <form id="checkout-form">
+          <label class="field-label" for="customer-name">Your name</label>
+          <input class="field" id="customer-name" name="name" autocomplete="name" required maxlength="100">
+          <label class="field-label" for="customer-contact">Email or phone <small>(optional)</small></label>
+          <input class="field" id="customer-contact" name="contact" maxlength="160">
+          <label class="field-label" for="order-note">Pickup request or note <small>(optional)</small></label>
+          <textarea class="field" id="order-note" name="note" rows="3" maxlength="600"></textarea>
+          <fieldset class="channels">
+            <legend>How would you like to order?</legend>
+            <label class="channel"><input type="radio" name="channel" value="whatsapp" required><svg class="icon" aria-hidden="true"><use href="#icon-chat"></use></svg><span>WhatsApp</span><small data-channel-status="whatsapp"></small></label>
+            <label class="channel"><input type="radio" name="channel" value="email" required><svg class="icon" aria-hidden="true"><use href="#icon-mail"></use></svg><span>Email</span><small data-channel-status="email"></small></label>
+            <label class="channel"><input type="radio" name="channel" value="instagram" required><svg class="icon" aria-hidden="true"><use href="#icon-camera"></use></svg><span>Instagram</span><small data-channel-status="instagram"></small></label>
+          </fieldset>
+          <p class="checkout-note" id="checkout-note">You’ll review the prepared message before sending it.</p>
+          <p class="checkout-error" role="alert" id="checkout-error" hidden></p>
+          <button class="button button-wine full-width" id="submit-order" type="submit">Prepare order</button>
+        </form>
+      </div>
+      <div class="drawer-content drawer-result" id="result-panel" hidden>
+        <div class="result-mark"><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg></div>
+        <h3 id="result-title" tabindex="-1">Your order is ready</h3>
+        <p id="result-description"></p>
+        <a class="button button-wine full-width" id="handoff-link" hidden target="_blank" rel="noopener noreferrer"></a>
+        <label class="field-label" for="order-message">Order message</label>
+        <textarea class="field message-preview" id="order-message" rows="7" readonly></textarea>
+        <button class="button button-outline full-width" id="copy-order" type="button">Copy order message</button>
+        <p class="checkout-note" id="copy-result" role="status"></p>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
