@@ -9,6 +9,7 @@ const localDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeSt
 const statusLabels = { requested: 'Requested', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' };
 const channelLabels = { email: 'Email', whatsapp: 'WhatsApp', instagram: 'Instagram' };
 const orderKindLabels = { delivery: 'Delivery', catering: 'Catering' };
+const deliveryMinimumFields = ['localDeliveryMinimumCents', 'otherDeliveryMinimumCents'];
 const translationLanguages = ['hy', 'ru'];
 const views = ['overview', 'orders', 'menu', 'storefront', 'settings'];
 const settingsForm = $('#settings-form');
@@ -47,6 +48,7 @@ let uploadedPhoto = '';
 let photoVersion = 0;
 let photoPreparing = false;
 let savedStorefront = {};
+let savedSettings = {};
 let storefrontLanguage = 'en';
 let storefrontDraft = {};
 let storefrontDictionary = {};
@@ -383,7 +385,7 @@ function filterOrders() {
   const matching = state.orders.filter(order =>
     (!orderKindFilter || orderKind(order) === orderKindFilter) &&
     (!status || order.status === status) &&
-    [orderNumber(order), order.name, order.contact, order.deliveryZip, order.occasion, channelLabels[order.channel]]
+    [orderNumber(order), order.name, order.contact, order.deliveryCity, order.deliveryZip, order.occasion, channelLabels[order.channel]]
       .some(value => String(value ?? '').toLowerCase().includes(query)));
   $('#order-list').innerHTML = orderTable(matching, state.orders.length ? 'No requests match these filters.' : 'There are no delivery or catering requests yet.');
 }
@@ -409,6 +411,7 @@ function showOrder(order) {
     : '<p class="field-help">Confirm the request here after you agree on the details with the customer.</p>';
   const meta = [['Customer', order.name || 'Guest'], ['Contact', order.contact || '—'],
     ['Received', orderDate(order.createdAt)], ['Contact channel', channelLabels[order.channel] || 'Storefront']];
+  if (order.deliveryCity) meta.push(['Delivery city', order.deliveryCity]);
   if (order.deliveryZip) meta.push(['Delivery ZIP code', order.deliveryZip]);
   if (order.deliveryDate) {
     const day = new Date(order.deliveryDate);
@@ -910,27 +913,62 @@ storefrontForm.addEventListener('submit', async event => {
   }
 });
 
+function readSettingsForm() {
+  const values = Object.fromEntries(new FormData(settingsForm));
+  values.deliveryCities = values.deliveryCities.split(/[\n,]+/).map(city => city.trim()).filter(Boolean);
+  values.ordersPaused = settingsForm.elements.ordersPaused.checked;
+  for (const name of deliveryMinimumFields) {
+    values[name] = Math.round(settingsForm.elements[name].valueAsNumber * 100);
+  }
+  return values;
+}
+
 function renderSettings() {
   for (const field of $$('input,textarea', settingsForm)) {
-    if (field.type === 'checkbox') field.checked = Boolean(state.settings[field.name]);
-    else field.value = state.settings[field.name] ?? '';
+    const value = state.settings[field.name];
+    if (field.type === 'checkbox') field.checked = Boolean(value);
+    else if (field.name === 'deliveryCities') field.value = Array.isArray(value) ? value.join('\n') : '';
+    else if (deliveryMinimumFields.includes(field.name)) field.value = Number.isInteger(value) ? (value / 100).toFixed(2) : '';
+    else field.value = value ?? '';
   }
+  savedSettings = readSettingsForm();
 }
 
 settingsForm.addEventListener('submit', async event => {
   event.preventDefault();
+  const errorNotice = $('#settings-error');
+  notice(errorNotice);
+  const values = readSettingsForm();
+  if (values.deliveryCities.length > 50 || values.deliveryCities.some(city => city.length > 100)) {
+    notice(errorNotice, 'Enter up to 50 cities, with up to 100 characters per city.', true);
+    settingsForm.elements.deliveryCities.focus();
+    return;
+  }
+  for (const name of deliveryMinimumFields) {
+    const field = settingsForm.elements[name];
+    if (!field.checkValidity()) {
+      notice(errorNotice, 'Enter a minimum from $0 to $1,000,000 with up to two decimal places.', true);
+      field.focus();
+      return;
+    }
+  }
+  const changes = Object.fromEntries(Object.entries(values).filter(([key, value]) => {
+    if (key === 'deliveryCities') return value.join('\n') !== savedSettings.deliveryCities?.join('\n');
+    return value !== savedSettings[key];
+  }));
+  if (!Object.keys(changes).length) {
+    feedback('Settings are up to date.');
+    return;
+  }
   markBusy(settingsForm, true);
-  notice($('#settings-error'));
-  const values = Object.fromEntries(new FormData(settingsForm));
-  values.ordersPaused = settingsForm.elements.ordersPaused.checked;
   try {
-    const { settings } = await api('settings', 'PUT', values);
+    const { settings } = await api('settings', 'PUT', changes);
     state.settings = settings;
     renderSettings();
     renderDashboard();
     feedback('Settings saved.');
   } catch (error) {
-    adminError(error, $('#settings-error'));
+    adminError(error, errorNotice);
   } finally {
     markBusy(settingsForm, false);
   }

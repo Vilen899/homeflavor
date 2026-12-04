@@ -121,11 +121,9 @@
       "Preferred delivery date": "Առաքման նախընտրելի օրը",
       "The kitchen confirms availability and delivery details.": "Խոհանոցը կհաստատի ուտեստների առկայությունն ու առաքման մանրամասները։",
       "US delivery ZIP code": "Առաքման փոստային ինդեքսը (ԱՄՆ)",
-      "We’ll confirm whether we deliver to your ZIP code, agree on a time, and let you know about any delivery fee.": "Կճշտենք՝ ձեր տարածքը մտնո՞ւմ է առաքման գոտու մեջ, կհամաձայնեցնենք ժամը և կհայտնենք առաքման վճարը, եթե այն կիրառելի է։",
       "delivered.": "առաքմամբ։",
       "for a crowd.": "բոլոր հյուրերի համար։",
       "Delivery by arrangement": "Առաքում՝ պայմանավորվածությամբ",
-      "We’ll confirm the date and any delivery fee after you send your request.": "Հայտն ուղարկելուց հետո կհաստատենք առաքման օրը և կհայտնենք առաքման վճարը, եթե այն կիրառելի է։",
       "Enter a valid US ZIP code.": "Մուտքագրեք ԱՄՆ-ի վավեր փոստային ինդեքս։",
       "Enter a valid event date.": "Մուտքագրեք միջոցառման վավեր ամսաթիվ։",
       "Enter a valid delivery date.": "Մուտքագրեք առաքման վավեր ամսաթիվ։",
@@ -183,7 +181,24 @@
       "Message copied.": "Հաղորդագրությունը պատճենված է։",
       "Select and copy the message to send it.": "Նշեք և պատճենեք հաղորդագրությունը՝ ուղարկելու համար։",
       "We couldn’t load the catering form. Refresh the page to try again.": "Չհաջողվեց բեռնել քեյթրինգի հայտի ձևը։ Թարմացրեք էջը և նորից փորձեք։",
-      "The menu will be updated soon.": "Ճաշացանկը շուտով կթարմացվի։"
+      "The menu will be updated soon.": "Ճաշացանկը շուտով կթարմացվի։",
+      "Free delivery from {minimum}": "Անվճար առաքում՝ առնվազն {minimum} պատվերի դեպքում",
+      "Other cities": "Մյուս քաղաքները",
+      "Delivery to other cities depends on availability.": "Մյուս քաղաքներ առաքման հնարավորությունը հաստատում ենք առանձին։",
+      "Delivery city": "Առաքման քաղաքը",
+      "Enter your delivery city.": "Նշեք առաքման քաղաքը։",
+      "Add {remaining} to reach the {minimum} delivery minimum.": "Ավելացրեք ևս {remaining}՝ առաքման {minimum} նվազագույն շեմին հասնելու համար։",
+      "You’ve reached the {minimum} delivery minimum.": "Պատվերի գումարը հասել է առաքման {minimum} նվազագույն շեմին։",
+      "Below the delivery minimum for this city.": "Պատվերի գումարը ցածր է այս քաղաքի առաքման նվազագույն շեմից։",
+      "Your order does not meet the delivery minimum for this city.": "Պատվերի գումարը ցածր է այս քաղաքի առաքման նվազագույն շեմից։",
+      "Free delivery from $50": "Անվճար առաքում՝ առնվազն $50 պատվերի դեպքում",
+      "Free delivery from $100": "Անվճար առաքում՝ առնվազն $100 պատվերի դեպքում",
+      "We’ll confirm delivery to your city and ZIP code and agree on a time.": "Կստուգենք առաքման հնարավորությունը՝ ըստ նշված քաղաքի և փոստային ինդեքսի, ու կհամաձայնեցնենք ժամը։",
+      "Add more dishes": "Ավելացնել ուտեստներ",
+      "We’ll confirm timing and availability after you send your request.": "Հայտն ուղարկելուց հետո կճշտենք առաքման հնարավորությունն ու ժամը։",
+      "Local cities": "Հիմնական գոտու քաղաքները",
+      "Free delivery from {local} in listed local cities and from {other} in other cities.": "Նշված քաղաքներում առաքումն անվճար է առնվազն {local}, իսկ մյուս քաղաքներում՝ առնվազն {other} պատվերի դեպքում։",
+      "Enter your delivery city to see the order minimum.": "Նշեք առաքման քաղաքը՝ պատվերի նվազագույն գումարը տեսնելու համար։"
     },
     "categories": {
       "Mains": "Հիմնական ուտեստներ",
@@ -259,7 +274,9 @@
       "guests": "Հյուրերի քանակը՝ {guests}",
       "occasion": "Առիթը՝ {occasion}",
       "cateringGreeting": "Բարև ձեզ, {brand}։ Ցանկանում եմ ստանալ քեյթրինգի գնառաջարկ {number} հայտի համար։",
-      "cateringSubject": "Քեյթրինգի գնառաջարկի հայտ {number}"
+      "cateringSubject": "Քեյթրինգի գնառաջարկի հայտ {number}",
+      "deliveryCity": "Առաքման քաղաքը՝ {city}",
+      "freeDelivery": "Առաքում՝ անվճար"
     }
   },
   "ru": {
@@ -384,11 +401,9 @@
       "Preferred delivery date": "Желаемая дата доставки",
       "The kitchen confirms availability and delivery details.": "Кухня подтвердит наличие блюд и условия доставки.",
       "US delivery ZIP code": "Почтовый индекс доставки (США)",
-      "We’ll confirm whether we deliver to your ZIP code, agree on a time, and let you know about any delivery fee.": "Проверим, входит ли ваш почтовый индекс в зону доставки, согласуем время и сообщим стоимость доставки, если она платная.",
       "delivered.": "с доставкой.",
       "for a crowd.": "для большой компании.",
       "Delivery by arrangement": "Доставка по договорённости",
-      "We’ll confirm the date and any delivery fee after you send your request.": "После отправки заявки мы подтвердим дату доставки и сообщим её стоимость, если доставка платная.",
       "Enter a valid US ZIP code.": "Введите действительный почтовый индекс США.",
       "Enter a valid event date.": "Введите корректную дату мероприятия.",
       "Enter a valid delivery date.": "Введите корректную дату доставки.",
@@ -446,7 +461,24 @@
       "Message copied.": "Сообщение скопировано.",
       "Select and copy the message to send it.": "Выделите и скопируйте сообщение, чтобы отправить его.",
       "We couldn’t load the catering form. Refresh the page to try again.": "Не удалось загрузить форму заявки. Обновите страницу и попробуйте ещё раз.",
-      "The menu will be updated soon.": "Меню скоро обновится."
+      "The menu will be updated soon.": "Меню скоро обновится.",
+      "Free delivery from {minimum}": "Бесплатная доставка при заказе от {minimum}",
+      "Other cities": "Другие города",
+      "Delivery to other cities depends on availability.": "Возможность доставки в другие города подтверждаем отдельно.",
+      "Delivery city": "Город доставки",
+      "Enter your delivery city.": "Укажите город доставки.",
+      "Add {remaining} to reach the {minimum} delivery minimum.": "Добавьте блюда ещё на {remaining}, чтобы достичь минимальной суммы заказа для доставки — {minimum}.",
+      "You’ve reached the {minimum} delivery minimum.": "Ваш заказ достиг минимальной суммы для доставки — {minimum}.",
+      "Below the delivery minimum for this city.": "Сумма заказа ниже минимальной для доставки в этот город.",
+      "Your order does not meet the delivery minimum for this city.": "Сумма заказа ниже минимальной для доставки в этот город.",
+      "Free delivery from $50": "Бесплатная доставка при заказе от $50",
+      "Free delivery from $100": "Бесплатная доставка при заказе от $100",
+      "We’ll confirm delivery to your city and ZIP code and agree on a time.": "Проверим доставку в ваш город по почтовому индексу и согласуем с вами время.",
+      "Add more dishes": "Добавить блюда",
+      "We’ll confirm timing and availability after you send your request.": "После отправки заявки мы подтвердим возможность доставки и согласуем время.",
+      "Local cities": "Города основной зоны",
+      "Free delivery from {local} in listed local cities and from {other} in other cities.": "Доставка бесплатная при заказе от {local} в указанные города и от {other} в остальные.",
+      "Enter your delivery city to see the order minimum.": "Укажите город доставки, чтобы узнать минимальную сумму заказа."
     },
     "categories": {
       "Mains": "Основные блюда",
@@ -522,7 +554,9 @@
       "guests": "Количество гостей: {guests}",
       "occasion": "Повод: {occasion}",
       "cateringGreeting": "Здравствуйте, {brand}! Прошу рассчитать стоимость кейтеринга по заявке {number}.",
-      "cateringSubject": "Запрос расчёта кейтеринга {number}"
+      "cateringSubject": "Запрос расчёта кейтеринга {number}",
+      "deliveryCity": "Город доставки: {city}",
+      "freeDelivery": "Доставка: бесплатно"
     }
   }
 }

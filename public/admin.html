@@ -242,6 +242,15 @@
               <label class="full">Connected domain<input name="domain" maxlength="220" inputmode="url" placeholder="yourdomain.com"><span class="field-help">Use your domain here after connecting it to the storefront. Search engines use it as your preferred URL.</span></label>
             </div>
           </section>
+          <section class="panel field-panel">
+            <header><h2>Delivery minimums</h2></header>
+            <div class="fields">
+              <label class="full">Local delivery cities<textarea name="deliveryCities" maxlength="5100" rows="5"></textarea><span class="field-help">Separate city names with commas or enter one city per line. The minimum for other cities applies to all destinations when this list is empty.</span></label>
+              <label>Minimum for listed cities (USD)<input required name="localDeliveryMinimumCents" type="number" min="0" max="1000000" step="0.01" inputmode="decimal"></label>
+              <label>Minimum for other cities (USD)<input required name="otherDeliveryMinimumCents" type="number" min="0" max="1000000" step="0.01" inputmode="decimal"></label>
+              <p class="field-help full">The minimum applies to the food subtotal. Enter 0 for a city group with no minimum.</p>
+            </div>
+          </section>
           <p class="notice error" id="settings-error" role="alert" hidden></p>
           <div><button type="submit" class="button primary">Save settings</button></div>
         </form>

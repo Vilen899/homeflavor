@@ -181,10 +181,22 @@
           <p class="eyebrow order-kicker" data-i18n="How delivery works">How delivery works</p>
           <h2 id="order-title"><span data-i18n="Dinner,">Dinner,</span> <em data-i18n="delivered.">delivered.</em></h2>
         </div>
+        <div class="delivery-tiers">
+          <article class="delivery-tier">
+            <p class="eyebrow" data-i18n="Local cities">Local cities</p>
+            <h3 id="local-delivery-minimum" data-i18n="Free delivery from $50">Free delivery from $50</h3>
+            <p id="local-delivery-cities">Sunland · Sylmar · Shadow Hills · Tujunga · Burbank · Glendale</p>
+          </article>
+          <article class="delivery-tier">
+            <p class="eyebrow" data-i18n="Other cities">Other cities</p>
+            <h3 id="other-delivery-minimum" data-i18n="Free delivery from $100">Free delivery from $100</h3>
+            <p data-i18n="Delivery to other cities depends on availability.">Delivery to other cities depends on availability.</p>
+          </article>
+        </div>
         <ol class="order-steps">
           <li><svg class="icon" aria-hidden="true"><use href="#icon-bag"></use></svg><div><strong data-i18n="Pick your dishes">Pick your dishes</strong><span data-i18n="Add what you’d like to your cart and adjust the quantities.">Add what you’d like to your cart and adjust the quantities.</span></div></li>
           <li><svg class="icon" aria-hidden="true"><use href="#icon-chat"></use></svg><div><strong data-i18n="Send your request">Send your request</strong><span data-i18n="Choose WhatsApp, email, or Instagram in your cart, then send the prepared message.">Choose WhatsApp, email, or Instagram in your cart, then send the prepared message.</span></div></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><div><strong data-i18n="Confirm delivery">Confirm delivery</strong><span data-i18n="We’ll confirm whether we deliver to your ZIP code, agree on a time, and let you know about any delivery fee.">We’ll confirm whether we deliver to your ZIP code, agree on a time, and let you know about any delivery fee.</span></div></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><div><strong data-i18n="Confirm delivery">Confirm delivery</strong><span data-i18n="We’ll confirm delivery to your city and ZIP code and agree on a time.">We’ll confirm delivery to your city and ZIP code and agree on a time.</span></div></li>
         </ol>
         <a class="button button-apricot" href="#menu" data-i18n="Choose your dishes">Choose your dishes</a>
       </div>
@@ -237,7 +249,8 @@
         <div id="cart-list" class="cart-list"></div>
         <div id="cart-summary" class="cart-summary" hidden>
           <div class="subtotal"><span data-i18n="Subtotal">Subtotal</span><strong id="cart-total">$0.00</strong></div>
-          <p data-i18n="The kitchen confirms availability and delivery details.">The kitchen confirms availability and delivery details.</p>
+          <p class="cart-delivery-guide" id="cart-delivery-guide"></p>
+          <p id="cart-delivery-notice" data-i18n="The kitchen confirms availability and delivery details.">The kitchen confirms availability and delivery details.</p>
           <button class="button button-wine full-width" id="continue-order" type="button" data-i18n="Continue to order">Continue to order</button>
         </div>
         <button id="browse-menu" class="button button-wine" type="button" data-i18n="Browse the menu">Browse the menu</button>
@@ -246,21 +259,29 @@
         <button type="button" class="back-link" id="back-to-cart" data-i18n="Back to cart">Back to cart</button>
         <p class="checkout-subtotal" id="checkout-subtotal"></p>
         <form id="checkout-form">
-          <label class="field-label" for="customer-name" data-i18n="Your name">Your name</label>
-          <input class="field" id="customer-name" name="name" autocomplete="name" required maxlength="100">
-          <label class="field-label" for="customer-contact"><span data-i18n="Email or phone">Email or phone</span> <small data-i18n="(optional)">(optional)</small></label>
-          <input class="field" id="customer-contact" name="contact" maxlength="160">
           <div class="delivery-fields">
+            <div>
+              <label class="field-label" for="delivery-city" data-i18n="Delivery city">Delivery city</label>
+              <input class="field" id="delivery-city" name="deliveryCity" list="delivery-city-options" autocomplete="address-level2" maxlength="100" required aria-describedby="checkout-delivery-status">
+              <datalist id="delivery-city-options"></datalist>
+            </div>
             <div>
               <label class="field-label" for="delivery-zip" data-i18n="US delivery ZIP code">US delivery ZIP code</label>
               <input class="field" id="delivery-zip" name="deliveryZip" autocomplete="postal-code" pattern="[0-9]{5}(-[0-9]{4})?" maxlength="10" required>
             </div>
-            <div>
-              <label class="field-label" for="delivery-date"><span data-i18n="Preferred delivery date">Preferred delivery date</span> <small data-i18n="(optional)">(optional)</small></label>
-              <input class="field" id="delivery-date" name="deliveryDate" type="date">
-            </div>
           </div>
-          <p class="delivery-note" data-i18n="We’ll confirm the date and any delivery fee after you send your request.">We’ll confirm the date and any delivery fee after you send your request.</p>
+          <div class="checkout-delivery">
+            <p id="checkout-delivery-tier" hidden></p>
+            <p id="checkout-delivery-status" role="status" aria-atomic="true"></p>
+            <button type="button" class="back-link" id="add-more-dishes" data-i18n="Add more dishes" hidden>Add more dishes</button>
+          </div>
+          <label class="field-label" for="customer-name" data-i18n="Your name">Your name</label>
+          <input class="field" id="customer-name" name="name" autocomplete="name" required maxlength="100">
+          <label class="field-label" for="customer-contact"><span data-i18n="Email or phone">Email or phone</span> <small data-i18n="(optional)">(optional)</small></label>
+          <input class="field" id="customer-contact" name="contact" maxlength="160">
+          <label class="field-label" for="delivery-date"><span data-i18n="Preferred delivery date">Preferred delivery date</span> <small data-i18n="(optional)">(optional)</small></label>
+          <input class="field" id="delivery-date" name="deliveryDate" type="date">
+          <p class="delivery-note" data-i18n="We’ll confirm timing and availability after you send your request.">We’ll confirm timing and availability after you send your request.</p>
           <label class="field-label" for="order-note"><span data-i18n="Delivery notes">Delivery notes</span> <small data-i18n="(optional)">(optional)</small></label>
           <textarea class="field" id="order-note" name="note" rows="3" maxlength="600"></textarea>
           <fieldset class="channels">

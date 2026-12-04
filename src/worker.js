@@ -5,6 +5,9 @@ const DEFAULT_SETTINGS = {
   state: '',
   address: '',
   deliveryArea: '',
+  deliveryCities: ['Sunland', 'Sylmar', 'Shadow Hills', 'Tujunga', 'Burbank', 'Glendale'],
+  localDeliveryMinimumCents: 5000,
+  otherDeliveryMinimumCents: 10000,
   email: '',
   whatsapp: '',
   instagram: '',
@@ -70,9 +73,10 @@ const MENU_USD = new Intl.NumberFormat('en-US', {
 const encoder = new TextEncoder()
 
 class HttpError extends Error {
-  constructor(status, message) {
+  constructor(status, message, details) {
     super(message)
     this.status = status
+    this.details = details
   }
 }
 
@@ -216,7 +220,7 @@ function presentedSettings(settings, env, forAdmin = false) {
   const { heroImageVersion, storyImageVersion, address, ...fields } = settings
   return {
     ...fields,
-    ...(forAdmin ? { address } : {}),
+    ...(forAdmin ? { address } : { deliveryArea: deliveryArea(settings) }),
     heroImage: storefrontImageUrl(settings, 'heroImage'),
     storyImage: storefrontImageUrl(settings, 'storyImage'),
     previewOrders: isPreview(env),
@@ -336,9 +340,32 @@ function validateTranslations(data, current = {}, fields) {
   return next
 }
 
+function deliveryCityLabel(city) {
+  return city.normalize('NFKC').trim()
+    .replace(/(?:\s*,\s*|\s+)(?:ca|california)\.?$/i, '')
+    .trim().replace(/\s+/g, ' ')
+}
+
+function deliveryCityKey(city) {
+  return deliveryCityLabel(city).toLowerCase()
+}
+
+function validateDeliveryCities(value) {
+  if (!Array.isArray(value) || value.length > 50) throw invalid('Enter up to 50 local delivery cities.')
+  const cities = new Map()
+  for (const entry of value) {
+    const city = deliveryCityLabel(boundedText(entry, 'Delivery city', 100))
+    const key = deliveryCityKey(city)
+    if (city && !cities.has(key)) cities.set(key, city)
+  }
+  return [...cities.values()]
+}
+
 async function validateSettings(data, current) {
   const field = (key, label, max, options) =>
     boundedText(Object.hasOwn(data, key) ? data[key] : current[key], label, max, options)
+  const deliveryMinimum = (key, label) =>
+    integer(Object.hasOwn(data, key) ? data[key] : current[key], label, 0, 100_000_000)
   const email = field('email', 'Email address', 160)
   if (email && !/^[\w.!#$%&'*+\-/=?^\x60{|}~]+@[\w.-]+\.[a-zA-Z]{2,}$/.test(email)) {
     throw invalid('Enter a valid email address.')
@@ -365,6 +392,9 @@ async function validateSettings(data, current) {
     state: field('state', 'State', 80),
     address: field('address', 'Private address', 200),
     deliveryArea: field('deliveryArea', 'Delivery area', 220),
+    deliveryCities: Object.hasOwn(data, 'deliveryCities') ? validateDeliveryCities(data.deliveryCities) : current.deliveryCities,
+    localDeliveryMinimumCents: deliveryMinimum('localDeliveryMinimumCents', 'Local delivery minimum in cents'),
+    otherDeliveryMinimumCents: deliveryMinimum('otherDeliveryMinimumCents', 'Other delivery minimum in cents'),
     email,
     whatsapp,
     instagram: normalizeInstagram(field('instagram', 'Instagram profile', 150)),
@@ -470,6 +500,7 @@ function orderRecord(row) {
     items: JSON.parse(row.items),
     createdAt: row.created_at,
     kind: fulfillment.kind || 'delivery',
+    deliveryCity: fulfillment.deliveryCity || '',
     deliveryZip: fulfillment.deliveryZip || '',
     deliveryDate: fulfillment.deliveryDate || '',
     guests: fulfillment.guests ?? null,
@@ -505,6 +536,10 @@ function orderResponse(row, copy = {}) {
       '',
       interpolate(copy.total || 'Total: {total}', { total: USD.format(order.totalCents / 100) }),
     )
+  }
+  if (order.deliveryCity) {
+    lines.push(interpolate(copy.deliveryCity || 'Delivery city: {city}', { city: order.deliveryCity }))
+    if (!catering) lines.push(copy.freeDelivery || 'Delivery: free')
   }
   if (order.deliveryZip) lines.push(interpolate(copy.deliveryZip || 'Delivery ZIP: {zip}', { zip: order.deliveryZip }))
   if (order.deliveryDate) {
@@ -574,6 +609,8 @@ function normalizeOrder(data, kind) {
       },
     }
   }
+  const deliveryCity = deliveryCityLabel(boundedText(data.deliveryCity, 'Delivery city', 100))
+  if (deliveryCity) fulfillment.deliveryCity = deliveryCity
   if (!Array.isArray(data.items) || !data.items.length || data.items.length > 30) {
     throw invalid('Choose 1 to 30 dishes for your order.')
   }
@@ -589,7 +626,7 @@ function normalizeOrder(data, kind) {
   return {
     ...common,
     selection: [...quantities].sort(([left], [right]) => left.localeCompare(right)),
-    ...(deliveryZip || deliveryDate ? { fulfillment } : {}),
+    ...(deliveryCity || deliveryZip || deliveryDate ? { fulfillment } : {}),
   }
 }
 
@@ -617,9 +654,13 @@ async function resolveDishPrices(db, selection, language, dictionary) {
 
 async function submitOrder(request, env, db, kind) {
   const data = normalizeOrder(await readBody(request, 16_000), kind)
+  const city = data.fulfillment?.deliveryCity || ''
+  const fingerprint = city
+    ? { ...data, fulfillment: { ...data.fulfillment, deliveryCity: deliveryCityKey(city) } }
+    : data
   const language = normalizeLanguage(new URL(request.url).searchParams.get('lang'))
   const [requestHash, dictionary] = await Promise.all([
-    digest(JSON.stringify(language === 'en' ? data : { ...data, language })),
+    digest(JSON.stringify(language === 'en' ? fingerprint : { ...fingerprint, language })),
     localeDictionary(request, env, language),
   ])
   const findExisting = () => db.prepare('SELECT * FROM order_requests WHERE request_id = ?')
@@ -635,6 +676,7 @@ async function submitOrder(request, env, db, kind) {
   const settings = await readSettings(db)
   const paused = () => new HttpError(409, 'The kitchen has paused new orders. Please check back soon.')
   if (settings.ordersPaused) throw paused()
+  if (kind === 'delivery' && !city) throw invalid('Enter your delivery city.')
   const recipient = settings[data.channel]
   const preview = !recipient && isPreview(env)
   if (!recipient && !preview) {
@@ -642,6 +684,16 @@ async function submitOrder(request, env, db, kind) {
   }
   const items = data.selection ? await resolveDishPrices(db, data.selection, language, dictionary) : []
   const total = items.reduce((sum, item) => sum + item.priceCents * item.quantity, 0)
+  if (kind === 'delivery') {
+    const localCity = settings.deliveryCities.find((entry) => deliveryCityKey(entry) === deliveryCityKey(city))
+    const minimumCents = localCity ? settings.localDeliveryMinimumCents : settings.otherDeliveryMinimumCents
+    if (total < minimumCents) {
+      throw new HttpError(409, 'Your order does not meet the delivery minimum for this city.', {
+        code: 'delivery_minimum', minimumCents,
+      })
+    }
+    if (localCity) data.fulfillment.deliveryCity = localCity
+  }
   const id = crypto.randomUUID()
   const number = `AL-${id.replaceAll('-', '').slice(0, 10).toUpperCase()}`
   const inserted = await db.prepare(
@@ -959,7 +1011,7 @@ function languageAlternates(canonical, family) {
 }
 
 function deliveryArea(settings) {
-  return settings.deliveryArea || [settings.city, settings.state].filter(Boolean).join(', ')
+  return settings.deliveryArea || settings.deliveryCities.join(', ') || [settings.city, settings.state].filter(Boolean).join(', ')
 }
 
 function kitchenSchema(settings, items, canonical, language, dictionary, family) {
@@ -1078,6 +1130,14 @@ function storefrontMarkup(template, settings, dictionary) {
   return template
     .replace(/(<span data-brand>)[^<]*/g, (_, tag) => tag + escapeMarkup(settings.brand))
     .replace(/(<p id="footer-tagline">)[^<]*/, (_, tag) => tag + escapeMarkup(settings.tagline))
+    .replace(/(<h3 id="(local|other)-delivery-minimum"[^>]*>)[^<]*/g, (_, tag, tier) => {
+      const amount = MENU_USD.format(settings[`${tier}DeliveryMinimumCents`] / 100)
+      const text = dictionary.ui?.['Free delivery from {minimum}'] || 'Free delivery from {minimum}'
+      return tag + escapeMarkup(interpolate(text, { minimum: amount }))
+    })
+    .replace(/(<p id="local-delivery-cities">)[^<]*/, (_, tag) =>
+      tag + escapeMarkup(settings.deliveryCities.join(' · ')),
+    )
     .replace(/<p\b[^>]*\bid="pause-notice"[^>]*>/, (tag) =>
       settings.ordersPaused ? tag.replace(/\shidden(?=\s|>)/, '') : tag,
     )
@@ -1303,7 +1363,8 @@ export default {
         ? error.message
         : 'Something went wrong. Please try again shortly.'
       if (status === 500) console.error('HomeFlavor request failed:', error)
-      return isApi ? json({ error: message }, status) : plain(message, undefined, status)
+      const details = error instanceof HttpError ? error.details : undefined
+      return isApi ? json({ error: message, ...details }, status) : plain(message, undefined, status)
     }
   },
 }

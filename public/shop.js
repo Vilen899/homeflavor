@@ -20,6 +20,9 @@ const money = new Intl.NumberFormat(locales[locale], {
 const channelLabels = { whatsapp: "WhatsApp", email: "Email", instagram: "Instagram" };
 const maxQuantity = 99;
 const maxDistinctItems = 30;
+const defaultDeliveryCities = ["Sunland", "Sylmar", "Shadow Hills", "Tujunga", "Burbank", "Glendale"];
+const defaultLocalMinimumCents = 5000;
+const defaultOtherMinimumCents = 10000;
 
 const cartTrigger = select("#open-cart");
 const drawer = select("#cart-drawer");
@@ -28,6 +31,7 @@ const cartList = select("#cart-list");
 const checkoutPanel = select("#checkout-panel");
 const resultPanel = select("#result-panel");
 const checkoutForm = select("#checkout-form");
+const deliveryCityField = select("#delivery-city");
 const deliveryZipField = select("#delivery-zip");
 const submitOrder = select("#submit-order");
 const continueOrder = select("#continue-order");
@@ -57,6 +61,8 @@ let cart = readCart();
 let toastTimer;
 let lastRequest;
 let resultReady = false;
+let submittingOrder = false;
+let serverDeliveryMinimum;
 
 function t(key, values = {}) {
   return (dictionary[key] || key).replace(/\{(\w+)\}/g, (placeholder, name) => values[name] ?? placeholder);
@@ -68,6 +74,67 @@ function categoryName(category) {
 
 function price(cents) {
   return money.format(cents / 100);
+}
+
+function cityKey(city) {
+  return city.trim().toLowerCase().replace(/(?:\s*,\s*|\s+)(?:ca|california)\.?$/, "").trim().replace(/\s+/g, " ");
+}
+
+function deliveryPolicy() {
+  const cities = Array.isArray(settings?.deliveryCities) ? settings.deliveryCities : defaultDeliveryCities;
+  return {
+    cities,
+    localMinimum: settings?.localDeliveryMinimumCents ?? defaultLocalMinimumCents,
+    otherMinimum: settings?.otherDeliveryMinimumCents ?? defaultOtherMinimumCents,
+  };
+}
+
+function renderDeliveryPolicy() {
+  const { cities, localMinimum, otherMinimum } = deliveryPolicy();
+  select("#local-delivery-minimum").textContent = t("Free delivery from {minimum}", { minimum: price(localMinimum) });
+  select("#other-delivery-minimum").textContent = t("Free delivery from {minimum}", { minimum: price(otherMinimum) });
+  select("#local-delivery-cities").textContent = cities.join(" · ");
+  select("#delivery-city-options").replaceChildren(...cities.map((city) => {
+    const option = make("option");
+    option.value = city;
+    return option;
+  }));
+}
+
+function subtotalCents() {
+  return [...cart].reduce((total, [id, quantity]) => total + (currentItems.get(id)?.priceCents || 0) * quantity, 0);
+}
+
+function updateDeliveryEstimate(total = subtotalCents()) {
+  const { cities, localMinimum, otherMinimum } = deliveryPolicy();
+  const city = cityKey(deliveryCityField.value);
+  const isLocal = cities.some((localCity) => cityKey(localCity) === city);
+  const minimum = serverDeliveryMinimum?.city === city
+    ? serverDeliveryMinimum.cents
+    : isLocal ? localMinimum : otherMinimum;
+  const remaining = city ? Math.max(0, minimum - total) : 0;
+  const amounts = { minimum: price(minimum), remaining: price(remaining) };
+  const tierLabel = city ? t("Free delivery from {minimum}", amounts) : "";
+  let status = t("Enter your delivery city to see the order minimum.");
+  if (city) {
+    status = remaining
+      ? t("Add {remaining} to reach the {minimum} delivery minimum.", amounts)
+      : t("You’ve reached the {minimum} delivery minimum.", amounts);
+  }
+  const cartGuide = select("#cart-delivery-guide");
+  cartGuide.textContent = city ? status : t("Free delivery from {local} in listed local cities and from {other} in other cities.", {
+    local: price(localMinimum),
+    other: price(otherMinimum),
+  });
+  const tier = select("#checkout-delivery-tier");
+  tier.textContent = tierLabel;
+  tier.hidden = !tierLabel;
+  const checkoutStatus = select("#checkout-delivery-status");
+  if (checkoutStatus.textContent !== status) checkoutStatus.textContent = status;
+  checkoutStatus.parentElement.dataset.below = String(Boolean(remaining));
+  select("#add-more-dishes").hidden = !remaining;
+  submitOrder.disabled = submittingOrder || !cart.size || !canOrder() || storeStatus !== "ready" || Boolean(remaining);
+  return remaining;
 }
 
 async function loadLocale() {
@@ -288,7 +355,12 @@ function applySettings() {
 async function api(path, options) {
   const response = await fetch(path, options);
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || t("Something went wrong. Please try again."));
+  if (!response.ok) {
+    throw Object.assign(new Error(data.error || t("Something went wrong. Please try again.")), {
+      code: data.code,
+      minimumCents: data.minimumCents,
+    });
+  }
   return data;
 }
 
@@ -332,6 +404,7 @@ async function loadStore() {
     cart = new Map([...cart].filter(([id]) => currentItems.has(id)));
     saveCart();
     applySettings();
+    renderDeliveryPolicy();
     renderMenu(items);
     showMenuMessage(items.length ? settings.announcement : t("The kitchen is updating the menu. Check back soon."));
     trackVisit();
@@ -351,7 +424,7 @@ function canOrder() {
 }
 
 function updateCartNotice() {
-  const notice = select(".cart-summary p");
+  const notice = select("#cart-delivery-notice");
   if (storeStatus === "loading") {
     notice.textContent = t("Checking the current menu…");
   } else if (storeStatus === "unavailable") {
@@ -414,7 +487,7 @@ function showCardQuantities() {
 function renderCart() {
   const entries = [...cart].filter(([id]) => currentItems.has(id));
   const count = entries.reduce((number, [, quantity]) => number + quantity, 0);
-  const total = entries.reduce((sum, [id, quantity]) => sum + currentItems.get(id).priceCents * quantity, 0);
+  const total = subtotalCents();
   select("#cart-count").textContent = count;
   cartTrigger.classList.toggle("has-items", Boolean(count));
   cartTrigger.setAttribute("aria-label", t(count === 1 ? "Cart, {count} item" : "Cart, {count} items", { count }));
@@ -430,6 +503,7 @@ function renderCart() {
   select("#cart-summary").hidden = !count;
   continueOrder.disabled = !canOrder() || storeStatus !== "ready";
   updateCartNotice();
+  updateDeliveryEstimate(total);
   cartList.replaceChildren(...entries.map(([id, quantity]) => makeCartLine(currentItems.get(id), quantity)));
   showCardQuantities();
 }
@@ -465,7 +539,7 @@ function setupChannels() {
 }
 
 function updateCheckoutNote() {
-  if (submitOrder.disabled) return;
+  if (submittingOrder) return;
   const selected = select("input[name=channel]:checked", checkoutForm);
   const preview = settings?.previewOrders && selected && !hasLiveChannel(selected.value);
   select("#checkout-note").textContent = t(preview
@@ -560,23 +634,38 @@ drawer.addEventListener("click", (event) => {
   if (event.target === drawer && event.clientX < drawer.getBoundingClientRect().left) drawer.close();
 });
 
-select("#browse-menu").addEventListener("click", () => {
+function browseDishes() {
   drawer.close();
-  document.getElementById("menu").scrollIntoView();
-});
+  const heading = select("#menu-title");
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  select("#menu").scrollIntoView();
+}
+select("#browse-menu").addEventListener("click", browseDishes);
+select("#add-more-dishes").addEventListener("click", browseDishes);
 continueOrder.addEventListener("click", () => {
   if (!cart.size || !canOrder()) return;
   setupChannels();
   setCheckoutError("");
+  updateDeliveryEstimate();
   setDrawerPanel(checkoutPanel);
-  select("#customer-name").focus();
+  deliveryCityField.focus();
 });
 select("#back-to-cart").addEventListener("click", () => {
-  if (submitOrder.disabled) return;
+  if (submittingOrder) return;
   setDrawerPanel(cartPanel);
   continueOrder.focus();
 });
 checkoutForm.addEventListener("change", updateCheckoutNote);
+deliveryCityField.addEventListener("input", () => {
+  deliveryCityField.setCustomValidity("");
+  if (serverDeliveryMinimum?.city !== cityKey(deliveryCityField.value)) serverDeliveryMinimum = undefined;
+  setCheckoutError("");
+  updateDeliveryEstimate();
+});
+deliveryCityField.addEventListener("invalid", () => {
+  if (!cityKey(deliveryCityField.value)) deliveryCityField.setCustomValidity(t("Enter your delivery city."));
+});
 deliveryZipField.addEventListener("input", () => deliveryZipField.setCustomValidity(""));
 deliveryZipField.addEventListener("invalid", () => {
   if (deliveryZipField.validity.valueMissing || deliveryZipField.validity.patternMismatch) {
@@ -590,6 +679,12 @@ checkoutForm.addEventListener("submit", async (event) => {
   const form = new FormData(checkoutForm);
   const channel = form.get("channel");
   const name = form.get("name").trim();
+  const deliveryCity = form.get("deliveryCity").trim();
+  if (!cityKey(deliveryCity)) {
+    deliveryCityField.setCustomValidity(t("Enter your delivery city."));
+    deliveryCityField.reportValidity();
+    return;
+  }
   if (!channel || !name) {
     setCheckoutError(t("Enter your name and choose a contact method."));
     return;
@@ -600,13 +695,15 @@ checkoutForm.addEventListener("submit", async (event) => {
     channel,
     name,
     contact: form.get("contact").trim(),
+    deliveryCity,
     deliveryZip: form.get("deliveryZip").trim(),
     deliveryDate: form.get("deliveryDate"),
     note: form.get("note").trim(),
   };
   const payload = JSON.stringify(order);
   if (payload !== lastRequest?.payload) lastRequest = { payload, id: crypto.randomUUID() };
-  submitOrder.disabled = true;
+  submittingOrder = true;
+  updateDeliveryEstimate();
   submitOrder.textContent = t("Preparing…");
   setCheckoutError("");
   try {
@@ -618,14 +715,22 @@ checkoutForm.addEventListener("submit", async (event) => {
       else cart.delete(id);
     }
     saveCart();
-    renderCart();
     checkoutForm.reset();
+    serverDeliveryMinimum = undefined;
+    renderCart();
     lastRequest = undefined;
     showOrderResult(result, channel);
   } catch (error) {
-    setCheckoutError(t(error.message));
+    if (error.code === "delivery_minimum" && Number.isInteger(error.minimumCents)) {
+      serverDeliveryMinimum = { city: cityKey(deliveryCity), cents: error.minimumCents };
+      setCheckoutError(t("Below the delivery minimum for this city."));
+      if (!updateDeliveryEstimate()) await loadStore();
+    } else {
+      setCheckoutError(t(error.message));
+    }
   } finally {
-    submitOrder.disabled = false;
+    submittingOrder = false;
+    updateDeliveryEstimate();
     updateCheckoutNote();
   }
 });
