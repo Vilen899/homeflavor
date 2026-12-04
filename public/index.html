@@ -17,8 +17,8 @@
   <link rel="stylesheet" href="/shop.css">
   <script src="/shop.js" defer></script>
 </head>
-<body>
-  <a class="skip-link" href="#main">Skip to content</a>
+<body id="top">
+  <a class="skip-link" href="#main" data-i18n="Skip to content">Skip to content</a>
   <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <symbol id="icon-bag" viewBox="0 0 24 24"><path d="M5 8h14l.9 12H4.1L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></symbol>
     <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -29,39 +29,55 @@
     <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M20 11.7a8 8 0 0 1-8 8 8.6 8.6 0 0 1-3.6-.8l-4 1 .9-3.9a8 8 0 1 1 14.7-4.3Z"/><path d="M9 9.2c.3 2 1.8 3.7 4.8 4.9"/></symbol>
     <symbol id="icon-camera" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="3.5"/><path d="M17.2 7h.1"/></symbol>
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.75"/><path d="m15 15 4.25 4.25"/></symbol>
+    <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2 2.2 3 5 3 8.5s-1 6.3-3 8.5c-2-2.2-3-5-3-8.5s1-6.3 3-8.5Z"/></symbol>
   </svg>
 
-  <header class="site-header" id="top">
+  <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="/" aria-label="Apricot &amp; Lavash home">
         <img class="brand-mark" src="/assets/logo.svg" width="42" height="42" alt="">
         <span data-brand>Apricot &amp; Lavash</span>
       </a>
-      <nav class="header-nav" aria-label="Main navigation">
-        <a href="#menu">Menu</a>
-        <a href="#our-kitchen">Our kitchen</a>
-        <a href="#how-to-order">How to order</a>
+      <nav class="header-nav" aria-label="Main navigation" data-i18n-label="Main navigation">
+        <a href="#menu" data-i18n="Menu">Menu</a>
+        <a href="#our-kitchen" data-i18n="Our kitchen">Our kitchen</a>
+        <a href="#how-to-order" data-i18n="How to order">How to order</a>
       </nav>
-      <button class="cart-trigger" id="open-cart" type="button" aria-haspopup="dialog">
-        <svg class="icon" aria-hidden="true"><use href="#icon-bag"></use></svg>
-        <span>Cart</span><span class="cart-count" id="cart-count">0</span>
-      </button>
+      <div class="header-actions">
+        <details class="language-switcher">
+          <summary aria-label="Language" data-i18n-label="Language">
+            <svg class="icon" aria-hidden="true"><use href="#icon-globe"></use></svg><span id="current-language">EN</span>
+          </summary>
+          <nav aria-label="Language" data-i18n-label="Language">
+            <a href="/" hreflang="en" lang="en" data-locale="en" aria-current="page">English</a>
+            <a href="/hy" hreflang="hy" lang="hy" data-locale="hy">Հայերեն</a>
+            <a href="/ru" hreflang="ru" lang="ru" data-locale="ru">Русский</a>
+          </nav>
+        </details>
+        <button class="cart-trigger" id="open-cart" type="button" aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true"><use href="#icon-bag"></use></svg>
+          <span data-i18n="Cart">Cart</span><span class="cart-count" id="cart-count">0</span>
+        </button>
+      </div>
     </div>
   </header>
 
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-media">
-        <img src="/assets/hero.webp" alt="An Armenian table with grilled meat, grape leaf tolma, lavash, and fresh herbs" width="1440" height="960" fetchpriority="high">
-      </div>
-      <div class="wrap hero-content">
+      <div class="wrap hero-layout">
         <div class="hero-copy">
-          <p class="eyebrow hero-eyebrow"><span></span> Armenian home cooking</p>
-          <h1 id="hero-title">From our kitchen <em>to your table.</em></h1>
-          <p class="hero-description">Hand-rolled tolma, bread from the oven, and Armenian favorites made for sharing. Choose something to bring to your table.</p>
+          <p class="eyebrow hero-eyebrow"><span class="motif" aria-hidden="true"></span><span data-i18n="Armenian home cooking">Armenian home cooking</span></p>
+          <h1 id="hero-title"><span data-setting="heroTitle"><!-- store-hero-title -->From our kitchen<!-- /store-hero-title --></span> <em data-setting="heroAccent"><!-- store-hero-accent -->to your table.<!-- /store-hero-accent --></em></h1>
+          <p class="hero-description" data-setting="heroDescription"><!-- store-hero-description -->Hand-rolled tolma, bread from the oven, and Armenian favorites made for sharing.<!-- /store-hero-description --></p>
           <div class="hero-actions">
-            <a class="button button-apricot" href="#menu">Explore the menu</a>
-            <a class="hero-link" href="#how-to-order">How to order</a>
+            <a class="button button-apricot" href="#menu" data-i18n="Explore the menu">Explore the menu</a>
+            <a class="hero-link" href="#how-to-order" data-i18n="How to order">How to order</a>
+          </div>
+        </div>
+        <div class="hero-frame">
+          <div class="hero-media">
+            <img data-setting="heroImage" src="/assets/kitchen-table.webp" id="hero-photo" alt="An Armenian table with grilled meat, grape leaf tolma, lavash, and fresh herbs" data-i18n-alt="An Armenian table with grilled meat, grape leaf tolma, lavash, and fresh herbs" width="1440" height="960" fetchpriority="high">
           </div>
         </div>
       </div>
@@ -70,20 +86,36 @@
     <section class="menu-section" id="menu" aria-labelledby="menu-title">
       <div class="wrap">
         <div class="section-intro">
-          <p class="eyebrow section-kicker">The menu</p>
-          <h2 id="menu-title">On the table</h2>
-          <p class="section-description">Armenian favorites for a little lunch, a family dinner, or a table full of friends.</p>
-          <p class="sample-label" id="sample-label">Sample menu with illustrative photos</p>
+          <div>
+            <p class="eyebrow section-kicker" data-i18n="The menu">The menu</p>
+            <h2 id="menu-title" data-i18n="On the table">On the table</h2>
+          </div>
+          <div class="menu-intro-copy">
+            <p class="section-description" data-i18n="Armenian favorites for a little lunch, a family dinner, or a table full of friends.">Armenian favorites for a little lunch, a family dinner, or a table full of friends.</p>
+            <p class="sample-label" id="sample-label" data-i18n="Sample menu with illustrative photos">Sample menu with illustrative photos</p>
+          </div>
         </div>
-        <div class="filters" id="menu-filters" role="group" aria-label="Filter menu">
-          <button class="filter" type="button" aria-pressed="true" data-category="">All dishes</button>
-          <button class="filter" type="button" aria-pressed="false" data-category="Mains">Mains</button>
-          <button class="filter" type="button" aria-pressed="false" data-category="Bakery">Bakery</button>
-          <button class="filter" type="button" aria-pressed="false" data-category="Desserts">Desserts</button>
-          <button class="filter" type="button" aria-pressed="false" data-category="Sides">Sides</button>
+        <p class="pause-notice" id="pause-notice" role="status" hidden data-i18n="The kitchen is taking a break from orders. You can still browse the menu.">The kitchen is taking a break from orders. You can still browse the menu.</p>
+        <div class="menu-tools" id="menu-tools" hidden>
+          <div class="filters" id="menu-filters" role="group" aria-label="Filter menu" data-i18n-label="Filter menu">
+            <button class="filter" type="button" aria-pressed="true" data-category="">All dishes</button>
+            <button class="filter" type="button" aria-pressed="false" data-category="Mains">Mains</button>
+            <button class="filter" type="button" aria-pressed="false" data-category="Bakery">Bakery</button>
+            <button class="filter" type="button" aria-pressed="false" data-category="Desserts">Desserts</button>
+            <button class="filter" type="button" aria-pressed="false" data-category="Sides">Sides</button>
+          </div>
+          <label class="menu-search">
+            <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+            <span class="visually-hidden" data-i18n="Search dishes">Search dishes</span>
+            <input id="menu-search" type="search" placeholder="Search dishes" data-i18n-placeholder="Search dishes" autocomplete="off">
+          </label>
         </div>
-        <noscript><p class="menu-notice">Enable JavaScript to build a cart.</p></noscript>
+        <noscript><p class="menu-notice" data-i18n="Enable JavaScript to build a cart.">Enable JavaScript to build a cart.</p></noscript>
         <p class="menu-notice" id="menu-notice" hidden></p>
+        <div class="empty-menu" id="empty-menu" hidden>
+          <p role="status" data-i18n="No dishes match your search.">No dishes match your search.</p>
+          <button class="button button-outline" id="clear-menu-filters" type="button" data-i18n="Show all dishes">Show all dishes</button>
+        </div>
         <div class="menu-grid" id="menu-grid">
           <!-- store-menu-start -->
           <article class="menu-card" data-id="khorovats" data-category="Mains" data-price="2400">
@@ -117,13 +149,15 @@
 
     <section class="kitchen-section" id="our-kitchen" aria-labelledby="kitchen-title">
       <div class="wrap kitchen-layout">
-        <img class="kitchen-photo" src="/assets/story.webp" alt="Lavash and fresh Armenian flatbreads on a kitchen table" width="1000" height="850" loading="lazy" id="kitchen-photo">
+        <div class="kitchen-figure">
+          <img data-setting="storyImage" src="/assets/story.webp" id="kitchen-photo" class="kitchen-photo" alt="Lavash and fresh Armenian flatbreads on a kitchen table" data-i18n-alt="Lavash and fresh Armenian flatbreads on a kitchen table" width="1000" height="850" loading="lazy">
+        </div>
         <div class="kitchen-copy">
-          <p class="eyebrow section-kicker">Our kitchen</p>
-          <h2 id="kitchen-title">There’s room<br> at <em>our table.</em></h2>
-          <p>In an Armenian home, there’s always another plate to set out. That feeling is what inspired <span data-brand>Apricot &amp; Lavash</span>, a home kitchen cooking Armenian favorites to order.</p>
+          <p class="eyebrow section-kicker" data-i18n="Our kitchen">Our kitchen</p>
+          <h2 id="kitchen-title"><span data-setting="storyTitle"><!-- store-story-title -->There’s room<!-- /store-story-title --></span> <em data-setting="storyAccent"><!-- store-story-accent -->at our table.<!-- /store-story-accent --></em></h2>
+          <p class="story-description" data-setting="storyDescription"><!-- store-story-description -->In an Armenian home, there’s always another plate to set out. That feeling is what inspired Apricot &amp; Lavash, a home kitchen cooking Armenian favorites to order.<!-- /store-story-description --></p>
           <p id="kitchen-location" class="location" hidden><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><span></span></p>
-          <p lang="hy" class="armenian-signature">Անուշ լինի։</p>
+          <p lang="hy" class="armenian-signature" title="Enjoy your meal">Անուշ լինի։</p>
         </div>
       </div>
     </section>
@@ -131,15 +165,15 @@
     <section class="order-section" id="how-to-order" aria-labelledby="order-title">
       <div class="wrap order-layout">
         <div>
-          <p class="eyebrow order-kicker">How to order</p>
-          <h2 id="order-title">Dinner, <em>sorted.</em></h2>
-          <a class="button button-apricot" href="#menu">Choose your dishes</a>
+          <p class="eyebrow order-kicker" data-i18n="How to order">How to order</p>
+          <h2 id="order-title"><span data-i18n="From menu">From menu</span> <em data-i18n="to pickup.">to pickup.</em></h2>
         </div>
         <ol class="order-steps">
-          <li><strong>Pick your dishes</strong><span>Add what you’d like to your cart and adjust the quantities.</span></li>
-          <li><strong>Send your request</strong><span>Choose WhatsApp, email, or Instagram in your cart, then send the prepared message.</span></li>
-          <li><strong>Arrange pickup</strong><span>We’ll confirm availability and agree on a pickup time with you.</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-bag"></use></svg><div><strong data-i18n="Pick your dishes">Pick your dishes</strong><span data-i18n="Add what you’d like to your cart and adjust the quantities.">Add what you’d like to your cart and adjust the quantities.</span></div></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-chat"></use></svg><div><strong data-i18n="Send your request">Send your request</strong><span data-i18n="Choose WhatsApp, email, or Instagram in your cart, then send the prepared message.">Choose WhatsApp, email, or Instagram in your cart, then send the prepared message.</span></div></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><div><strong data-i18n="Arrange pickup">Arrange pickup</strong><span data-i18n="We’ll confirm availability and agree on a pickup time with you.">We’ll confirm availability and agree on a pickup time with you.</span></div></li>
         </ol>
+        <a class="button button-apricot" href="#menu" data-i18n="Choose your dishes">Choose your dishes</a>
       </div>
     </section>
   </main>
@@ -154,64 +188,75 @@
         <p id="footer-tagline">Armenian food, made at home.</p>
       </div>
       <div class="footer-address" id="footer-address" hidden></div>
-      <nav class="footer-links" aria-label="Footer navigation">
-        <a href="#menu">Menu</a>
-        <a href="#how-to-order">Ordering</a>
-        <a id="footer-email" hidden>Email</a>
-        <a id="footer-whatsapp" hidden target="_blank" rel="noopener noreferrer">WhatsApp</a>
-        <a id="footer-instagram" hidden target="_blank" rel="noopener noreferrer">Instagram</a>
-        <a id="footer-facebook" hidden target="_blank" rel="noopener noreferrer">Facebook</a>
-        <a class="owner-link" href="/admin">Owner login</a>
+      <nav class="footer-links" aria-label="Footer navigation" data-i18n-label="Footer navigation">
+        <a href="#menu" data-i18n="Menu">Menu</a>
+        <a href="#how-to-order" data-i18n="Ordering">Ordering</a>
+        <a id="footer-email" hidden data-i18n="Email">Email</a>
+        <a id="footer-whatsapp" hidden target="_blank" rel="noopener noreferrer" data-i18n="WhatsApp">WhatsApp</a>
+        <a id="footer-instagram" hidden target="_blank" rel="noopener noreferrer" data-i18n="Instagram">Instagram</a>
+        <a id="footer-facebook" hidden target="_blank" rel="noopener noreferrer" data-i18n="Facebook">Facebook</a>
+        <a class="owner-link" href="/admin" data-i18n="Owner login">Owner login</a>
       </nav>
     </div>
   </footer>
 
   <div class="toast" id="cart-toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div class="mobile-cart" id="mobile-cart" hidden>
+    <button class="mobile-cart-button" id="open-mobile-cart" type="button" aria-haspopup="dialog">
+      <span class="mobile-cart-count" id="mobile-cart-count"></span>
+      <span data-i18n="View cart">View cart</span>
+      <span class="mobile-cart-total" id="mobile-cart-total"></span>
+    </button>
+  </div>
 
   <dialog class="cart-drawer" id="cart-drawer" aria-labelledby="cart-title">
     <div class="drawer-layout">
       <div class="drawer-header">
-        <h2 id="cart-title">Your cart</h2>
-        <button class="close-button" id="close-cart" type="button" aria-label="Close cart" autofocus><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button>
+        <h2 id="cart-title" data-i18n="Your cart">Your cart</h2>
+        <button class="close-button" id="close-cart" type="button" aria-label="Close cart" data-i18n-label="Close cart" autofocus><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button>
       </div>
       <div class="drawer-content" id="cart-panel">
-        <p class="drawer-empty" id="cart-empty">Your cart is empty.</p>
+        <div class="drawer-empty" id="cart-empty">
+          <span class="empty-bag"><svg class="icon" aria-hidden="true"><use href="#icon-bag"></use></svg></span>
+          <p data-i18n="Your cart is empty.">Your cart is empty.</p>
+        </div>
         <div id="cart-list" class="cart-list"></div>
         <div id="cart-summary" class="cart-summary" hidden>
-          <div class="subtotal"><span>Subtotal</span><strong id="cart-total">$0.00</strong></div>
-          <p>Availability and pickup details are confirmed by the kitchen.</p>
-          <button class="button button-wine full-width" id="continue-order" type="button">Continue to order</button>
+          <div class="subtotal"><span data-i18n="Subtotal">Subtotal</span><strong id="cart-total">$0.00</strong></div>
+          <p data-i18n="Availability and pickup details are confirmed by the kitchen.">Availability and pickup details are confirmed by the kitchen.</p>
+          <button class="button button-wine full-width" id="continue-order" type="button" data-i18n="Continue to order">Continue to order</button>
         </div>
-        <button id="browse-menu" class="button button-wine" type="button">Browse the menu</button>
+        <button id="browse-menu" class="button button-wine" type="button" data-i18n="Browse the menu">Browse the menu</button>
       </div>
       <div class="drawer-content" id="checkout-panel" hidden>
-        <button type="button" class="back-link" id="back-to-cart">Back to cart</button>
+        <button type="button" class="back-link" id="back-to-cart" data-i18n="Back to cart">Back to cart</button>
+        <p class="checkout-subtotal" id="checkout-subtotal"></p>
         <form id="checkout-form">
-          <label class="field-label" for="customer-name">Your name</label>
+          <label class="field-label" for="customer-name" data-i18n="Your name">Your name</label>
           <input class="field" id="customer-name" name="name" autocomplete="name" required maxlength="100">
-          <label class="field-label" for="customer-contact">Email or phone <small>(optional)</small></label>
+          <label class="field-label" for="customer-contact"><span data-i18n="Email or phone">Email or phone</span> <small data-i18n="(optional)">(optional)</small></label>
           <input class="field" id="customer-contact" name="contact" maxlength="160">
-          <label class="field-label" for="order-note">Pickup request or note <small>(optional)</small></label>
+          <label class="field-label" for="order-note"><span data-i18n="Pickup request or note">Pickup request or note</span> <small data-i18n="(optional)">(optional)</small></label>
           <textarea class="field" id="order-note" name="note" rows="3" maxlength="600"></textarea>
           <fieldset class="channels">
-            <legend>How would you like to order?</legend>
-            <label class="channel"><input type="radio" name="channel" value="whatsapp" required><svg class="icon" aria-hidden="true"><use href="#icon-chat"></use></svg><span>WhatsApp</span><small data-channel-status="whatsapp"></small></label>
-            <label class="channel"><input type="radio" name="channel" value="email" required><svg class="icon" aria-hidden="true"><use href="#icon-mail"></use></svg><span>Email</span><small data-channel-status="email"></small></label>
-            <label class="channel"><input type="radio" name="channel" value="instagram" required><svg class="icon" aria-hidden="true"><use href="#icon-camera"></use></svg><span>Instagram</span><small data-channel-status="instagram"></small></label>
+            <legend data-i18n="How would you like to order?">How would you like to order?</legend>
+            <label class="channel"><input type="radio" name="channel" value="whatsapp" required><svg class="icon" aria-hidden="true"><use href="#icon-chat"></use></svg><span data-i18n="WhatsApp">WhatsApp</span><small data-channel-status="whatsapp"></small></label>
+            <label class="channel"><input type="radio" name="channel" value="email" required><svg class="icon" aria-hidden="true"><use href="#icon-mail"></use></svg><span data-i18n="Email">Email</span><small data-channel-status="email"></small></label>
+            <label class="channel"><input type="radio" name="channel" value="instagram" required><svg class="icon" aria-hidden="true"><use href="#icon-camera"></use></svg><span data-i18n="Instagram">Instagram</span><small data-channel-status="instagram"></small></label>
           </fieldset>
-          <p class="checkout-note" id="checkout-note">You’ll review the prepared message before sending it.</p>
+          <p class="checkout-note" id="checkout-note" data-i18n="You’ll review the prepared message before sending it.">You’ll review the prepared message before sending it.</p>
           <p class="checkout-error" role="alert" id="checkout-error" hidden></p>
-          <button class="button button-wine full-width" id="submit-order" type="submit">Prepare order</button>
+          <button class="button button-wine full-width" id="submit-order" type="submit" data-i18n="Prepare order">Prepare order</button>
         </form>
       </div>
       <div class="drawer-content drawer-result" id="result-panel" hidden>
         <div class="result-mark"><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg></div>
-        <h3 id="result-title" tabindex="-1">Your order is ready</h3>
+        <h3 id="result-title" tabindex="-1" data-i18n="Your order is ready">Your order is ready</h3>
         <p id="result-description"></p>
         <a class="button button-wine full-width" id="handoff-link" hidden target="_blank" rel="noopener noreferrer"></a>
-        <label class="field-label" for="order-message">Order message</label>
+        <label class="field-label" for="order-message" data-i18n="Order message">Order message</label>
         <textarea class="field message-preview" id="order-message" rows="7" readonly></textarea>
-        <button class="button button-outline full-width" id="copy-order" type="button">Copy order message</button>
+        <button class="button button-outline full-width" id="copy-order" type="button" data-i18n="Copy order message">Copy order message</button>
         <p class="checkout-note" id="copy-result" role="status"></p>
       </div>
     </div>

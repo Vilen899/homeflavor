@@ -7,8 +7,29 @@ const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numer
 const localDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 const statusLabels = { requested: 'Requested', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' };
 const channelLabels = { email: 'Email', whatsapp: 'WhatsApp', instagram: 'Instagram' };
-const views = ['overview', 'orders', 'menu', 'settings'];
+const translationLanguages = ['hy', 'ru'];
+const views = ['overview', 'orders', 'menu', 'storefront', 'settings'];
 const settingsForm = $('#settings-form');
+const storefrontForm = $('#storefront-form');
+const storefrontSections = $$('[data-editor]', storefrontForm).map(section => {
+  const key = section.dataset.editor;
+  const photo = $('[data-preview-photo]', section);
+  return {
+    section,
+    key,
+    photo,
+    original: photo.getAttribute('src'),
+    file: $('[data-photo-file]', section),
+    url: storefrontForm.elements[key + 'Image'],
+    message: $('[data-photo-state]', section),
+    reset: $('[data-reset-photo]', section),
+    upload: '',
+    version: 0,
+    pending: false,
+  };
+});
+const storefrontTextFields = storefrontSections.flatMap(({ key }) =>
+  ['Title', 'Accent', 'Description'].map(suffix => key + suffix));
 const dishDialog = $('#dish-dialog');
 const dishForm = $('#dish-form');
 const orderDialog = $('#order-dialog');
@@ -22,6 +43,11 @@ let orderId;
 let uploadedPhoto = '';
 let photoVersion = 0;
 let photoPreparing = false;
+let savedStorefront = {};
+let storefrontLanguage = 'en';
+let storefrontDraft = {};
+let storefrontDictionary = {};
+let dictionaryRequest;
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -61,12 +87,14 @@ function icon(name) {
   return '<svg aria-hidden="true"><use href="#icon-' + name + '"/></svg>';
 }
 
-function photoSource(value) {
+function photoSource(value, allowStorefrontMedia = false) {
   if (typeof value !== 'string') return '';
   if (/^\/assets\/[a-z\d./_-]+$/i.test(value) && !value.includes('//') && !value.split('/').includes('..')) return value;
   if (/^data:image\/(webp|jpeg|png);base64,[a-z0-9+/=]+$/i.test(value)) return value;
+  if (allowStorefrontMedia && /^\/media\/storefront\/(hero|story)(\?v=[\w-]+)?$/.test(value)) return value;
   try {
-    if (new URL(value).protocol === 'https:') return value;
+    const url = new URL(value);
+    if (url.protocol === 'https:' && !url.username && !url.password) return value;
   } catch {
     return '';
   }
@@ -107,6 +135,8 @@ function showDashboard(data) {
   $('#workspace').hidden = false;
   feedback('');
   renderSettings();
+  renderStorefront();
+  loadStorefrontDictionary();
   renderDashboard();
   goToView(location.hash.slice(1));
 }
@@ -209,11 +239,23 @@ function renderDashboard() {
   const brand = state.settings.brand;
   $('#sidebar-brand').textContent = brand;
   document.title = 'Kitchen dashboard | ' + brand;
-  $('#preview-notice').hidden = !state.settings.previewOrders;
   renderStats();
+  renderChannels();
   renderOrders();
   updateCategories();
   renderDishes();
+}
+
+function renderChannels() {
+  const settings = state.settings;
+  $('#channel-list').innerHTML = Object.entries(channelLabels).map(([key, label]) => {
+    const status = settings[key] ? ['Ready', 'available'] : settings.previewOrders ? ['Test', 'test'] : ['Needs contact', 'unavailable'];
+    return '<li><strong>' + label + '</strong><span class="pill ' + status[1] + '">' + status[0] + '</span></li>';
+  }).join('');
+  const help = $('#channel-help');
+  if (settings.ordersPaused) help.textContent = 'New order requests are paused. Resume them in Settings.';
+  else if (settings.previewOrders) help.textContent = 'Channels without a recipient accept test orders. Test orders stay out of your sales totals.';
+  else help.textContent = 'Customers can request orders through any channel marked Ready.';
 }
 
 function renderStats() {
@@ -456,6 +498,11 @@ function showDish(item) {
   const fields = dishForm.elements;
   fields.name.value = item?.name || '';
   fields.description.value = item?.description || '';
+  for (const language of translationLanguages) {
+    fields[language + 'Name'].value = item?.translations?.[language]?.name ?? '';
+    fields[language + 'Description'].value = item?.translations?.[language]?.description ?? '';
+  }
+  for (const details of $$('details', dishForm)) details.open = false;
   fields.category.value = item?.category || '';
   fields.price.value = item ? (item.priceCents / 100).toFixed(2) : '';
   fields.image.value = uploadedPhoto ? '' : item?.image || '';
@@ -493,7 +540,7 @@ $('#remove-photo').addEventListener('click', () => {
   dishForm.elements.image.focus();
 });
 
-async function resizePhoto(file) {
+async function resizePhoto(file, limits = [950, 720, 500]) {
   if (file.size > 20_000_000) throw new Error('Choose a photo smaller than 20 MB.');
   const preview = URL.createObjectURL(file);
   try {
@@ -502,7 +549,7 @@ async function resizePhoto(file) {
     await image.decode().catch(() => { throw new Error('Choose a photo your browser can open, such as JPEG, PNG or WebP.'); });
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
-    for (const limit of [950, 720, 500]) {
+    for (const limit of limits) {
       const scale = Math.min(1, limit / Math.max(image.naturalWidth, image.naturalHeight));
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -559,6 +606,10 @@ dishForm.addEventListener('submit', async event => {
     available: fields.available.checked,
     featured: fields.featured.checked,
     sortOrder: Number(fields.sortOrder.value) || 0,
+    translations: Object.fromEntries(translationLanguages.map(language => [language, {
+      name: fields[language + 'Name'].value.trim(),
+      description: fields[language + 'Description'].value.trim(),
+    }])),
   };
   if (item.image && !photoSource(item.image)) {
     notice($('#dish-error'), 'Enter an HTTPS photo URL, a storefront asset path or upload a photo.', true);
@@ -602,9 +653,215 @@ $('#delete-item').addEventListener('click', async () => {
   }
 });
 
+function storefrontValues() {
+  for (const name of storefrontTextFields) {
+    storefrontDraft[storefrontLanguage][name] = storefrontForm.elements[name].value.trim();
+  }
+  const values = { ...storefrontDraft.en };
+  for (const controls of storefrontSections) {
+    values[controls.key + 'Image'] = controls.upload || controls.url.value.trim() || controls.original;
+  }
+  values.translations = Object.fromEntries(translationLanguages.map(language => [language, { ...storefrontDraft[language] }]));
+  return values;
+}
+
+function storefrontChanges() {
+  const { translations, ...values } = storefrontValues();
+  const changes = Object.fromEntries(Object.entries(values)
+    .filter(([key, value]) => value !== savedStorefront[key]));
+  for (const language of translationLanguages) {
+    const localized = Object.fromEntries(Object.entries(translations[language])
+      .filter(([key, value]) => value !== savedStorefront.translations[language][key]));
+    if (!Object.keys(localized).length) continue;
+    changes.translations ??= {};
+    changes.translations[language] = localized;
+  }
+  return changes;
+}
+
+function swapStorefrontLanguage(language) {
+  storefrontLanguage = language;
+  const translate = language !== 'en';
+  $('#translation-help').hidden = !translate;
+  for (const button of $$('[data-editor-language]', storefrontForm)) {
+    button.setAttribute('aria-pressed', String(button.dataset.editorLanguage === language));
+  }
+  for (const name of storefrontTextFields) {
+    const field = storefrontForm.elements[name];
+    field.value = storefrontDraft[language][name];
+    field.required = !translate && name.endsWith('Title');
+    field.lang = language;
+  }
+}
+
+function loadStorefrontDictionary() {
+  dictionaryRequest ??= fetch('/assets/storefront-locales.json')
+    .then(response => response.ok ? response.json() : {})
+    .then(dictionary => {
+      storefrontDictionary = dictionary;
+      if (state) updateStorefrontPreview();
+    })
+    .catch(() => {});
+}
+
+function renderStorefront() {
+  storefrontForm.reset();
+  storefrontDraft = Object.fromEntries(['en', ...translationLanguages].map(language => [language,
+    Object.fromEntries(storefrontTextFields.map(name => [name, (language === 'en'
+      ? state.settings[name]
+      : state.settings.translations?.[language]?.[name]) ?? ''])),
+  ]));
+  swapStorefrontLanguage(storefrontLanguage);
+  for (const controls of storefrontSections) {
+    controls.version += 1;
+    controls.pending = false;
+    controls.upload = '';
+    controls.url.value = state.settings[controls.key + 'Image'] ?? '';
+    notice(controls.message);
+  }
+  savedStorefront = storefrontValues();
+  notice($('#storefront-error'));
+  updateStorefrontPreview();
+}
+
+function updateStorefrontPreview() {
+  const values = storefrontValues();
+  const busy = storefrontForm.dataset.busy === 'true';
+  for (const controls of storefrontSections) {
+    const { key, section, photo, original } = controls;
+    const source = photoSource(values[key + 'Image'], true) || original;
+    if (photo.getAttribute('src') !== source) photo.src = source;
+    for (const suffix of ['Title', 'Accent', 'Description']) {
+      const name = key + suffix;
+      const localized = storefrontDraft[storefrontLanguage][name];
+      const preview = $('[data-preview-' + suffix.toLowerCase() + ']', section);
+      const stock = values[name] === state?.defaultContent?.[name]
+        ? storefrontDictionary[storefrontLanguage]?.settings?.[name]
+        : '';
+      preview.textContent = localized || stock || values[name];
+      preview.lang = localized || stock ? storefrontLanguage : 'en';
+      storefrontForm.elements[name].placeholder = storefrontLanguage === 'en' ? '' : stock || values[name];
+    }
+    controls.reset.disabled = busy || (!controls.pending && values[key + 'Image'] === original);
+  }
+  const pending = storefrontSections.some(controls => controls.pending);
+  const dirty = Object.keys(storefrontChanges()).length > 0;
+  $('#save-storefront').disabled = busy || pending || !dirty;
+  $('#discard-storefront').disabled = busy || (!dirty && !pending);
+  const status = $('#storefront-state');
+  const message = busy ? 'Saving changes…' : pending ? 'Preparing photo…' : dirty ? 'Unsaved changes' : 'All changes saved';
+  if (status.textContent !== message) status.textContent = message;
+}
+
+function editStorefrontPhoto(controls) {
+  controls.version += 1;
+  controls.pending = false;
+  controls.upload = '';
+  controls.file.value = '';
+  notice(controls.message);
+  updateStorefrontPreview();
+}
+
+for (const controls of storefrontSections) {
+  controls.url.addEventListener('input', () => editStorefrontPhoto(controls));
+  controls.reset.addEventListener('click', () => {
+    controls.url.value = controls.original;
+    editStorefrontPhoto(controls);
+    controls.url.focus();
+  });
+  controls.photo.addEventListener('error', () => {
+    if (controls.photo.getAttribute('src') === controls.original) return;
+    controls.photo.src = controls.original;
+    notice(controls.message, 'Photo preview unavailable. Check the image URL or upload the file.', true);
+  });
+  controls.file.addEventListener('change', async () => {
+    const file = controls.file.files[0];
+    if (!file) return;
+    const version = ++controls.version;
+    controls.pending = true;
+    notice(controls.message, 'Preparing photo…');
+    updateStorefrontPreview();
+    try {
+      const image = await resizePhoto(file, [1440, 1100, 850, 650]);
+      if (version !== controls.version) return;
+      controls.upload = image;
+      controls.url.value = '';
+      notice(controls.message, 'Photo ready to save.');
+    } catch (error) {
+      if (version !== controls.version) return;
+      controls.file.value = '';
+      notice(controls.message, error.message, true);
+    } finally {
+      if (version === controls.version) {
+        controls.pending = false;
+        updateStorefrontPreview();
+      }
+    }
+  });
+}
+
+for (const button of $$('[data-editor-language]', storefrontForm)) {
+  button.addEventListener('click', () => {
+    if (button.dataset.editorLanguage === storefrontLanguage) return;
+    storefrontValues();
+    swapStorefrontLanguage(button.dataset.editorLanguage);
+    updateStorefrontPreview();
+  });
+}
+
+storefrontForm.addEventListener('input', event => {
+  const { name } = event.target;
+  if (!name || name.endsWith('Image')) return;
+  updateStorefrontPreview();
+});
+
+$('#discard-storefront').addEventListener('click', renderStorefront);
+
+storefrontForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (storefrontSections.some(controls => controls.pending)) return;
+  const errorNotice = $('#storefront-error');
+  notice(errorNotice);
+  const changes = storefrontChanges();
+  if (!Object.keys(changes).length) return;
+  const missingTitle = storefrontTextFields.find(name => name.endsWith('Title') && !storefrontDraft.en[name]);
+  if (missingTitle) {
+    swapStorefrontLanguage('en');
+    updateStorefrontPreview();
+    notice(errorNotice, 'Enter an English headline for both sections.', true);
+    storefrontForm.elements[missingTitle].focus();
+    return;
+  }
+  for (const controls of storefrontSections) {
+    const value = changes[controls.key + 'Image'];
+    if (value && !photoSource(value, true)) {
+      notice(controls.message, 'Enter an HTTPS image URL or upload a photo.', true);
+      controls.url.focus();
+      return;
+    }
+  }
+  markBusy(storefrontForm, true);
+  const fields = $$('input,textarea', storefrontForm);
+  for (const field of fields) field.disabled = true;
+  updateStorefrontPreview();
+  try {
+    const { settings } = await api('settings', 'PUT', changes);
+    if (!state) return;
+    state.settings = settings;
+    renderStorefront();
+  } catch (error) {
+    adminError(error, errorNotice);
+  } finally {
+    for (const field of fields) field.disabled = false;
+    markBusy(storefrontForm, false);
+    updateStorefrontPreview();
+  }
+});
+
 function renderSettings() {
   for (const field of $$('input,textarea', settingsForm)) {
-    field.value = state.settings[field.name] ?? '';
+    if (field.type === 'checkbox') field.checked = Boolean(state.settings[field.name]);
+    else field.value = state.settings[field.name] ?? '';
   }
 }
 
@@ -613,6 +870,7 @@ settingsForm.addEventListener('submit', async event => {
   markBusy(settingsForm, true);
   notice($('#settings-error'));
   const values = Object.fromEntries(new FormData(settingsForm));
+  values.ordersPaused = settingsForm.elements.ordersPaused.checked;
   try {
     const { settings } = await api('settings', 'PUT', values);
     state.settings = settings;

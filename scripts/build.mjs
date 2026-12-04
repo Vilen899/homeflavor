@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
@@ -5,6 +6,7 @@ const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
@@ -28,10 +30,23 @@ async function collectAssets(directory, prefix = '') {
   return assets;
 }
 
+function versionPageAssets(assets, page) {
+  const [type, encoded] = assets[page];
+  const html = Buffer.from(encoded, 'base64').toString('utf8');
+  const versioned = html.replace(/\b(src|href)=(["'])(\/[\w/.-]+\.(?:js|css))\2/g, (_attribute, name, quote, path) => {
+    if (!Object.hasOwn(assets, path)) throw new Error('Missing page asset: ' + path);
+    const hash = createHash('sha256').update(assets[path][1], 'base64').digest('hex').slice(0, 12);
+    return name + '=' + quote + path + '?v=' + hash + quote;
+  });
+  assets[page] = [type, Buffer.from(versioned).toString('base64')];
+}
+
 const assets = await collectAssets('public');
 for (const path of ['/index.html', '/admin.html', '/assets/logo.svg']) {
   if (!assets[path]) throw new Error('Missing asset: ' + path);
 }
+versionPageAssets(assets, '/index.html');
+versionPageAssets(assets, '/admin.html');
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/server', { recursive: true });

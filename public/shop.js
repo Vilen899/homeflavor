@@ -2,9 +2,16 @@
 
 const select = (selector, parent = document) => parent.querySelector(selector);
 const selectAll = (selector, parent = document) => [...parent.querySelectorAll(selector)];
+const pathLocale = location.pathname.split("/").filter(Boolean)[0];
+const locale = pathLocale === "hy" || pathLocale === "ru" ? pathLocale : "en";
+const languageQuery = locale === "en" ? "" : "?lang=" + locale;
+const locales = { en: "en-US", hy: "hy-AM", ru: "ru-US" };
+const localeAssets = "/assets/storefront-locales.json";
+let dictionary = {};
+let categoryNames = {};
 const cartKey = "apricot-lavash-cart-v1";
 const iconNamespace = "http://www.w3.org/2000/svg";
-const money = new Intl.NumberFormat("en-US", {
+const money = new Intl.NumberFormat(locales[locale], {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 0,
@@ -25,7 +32,11 @@ const submitOrder = select("#submit-order");
 const continueOrder = select("#continue-order");
 const menuGrid = select("#menu-grid");
 const menuFilters = select("#menu-filters");
+const menuTools = select("#menu-tools");
+const menuSearch = select("#menu-search");
 const toast = select("#cart-toast");
+const mobileCart = select("#mobile-cart");
+const mobileCartTrigger = select("#open-mobile-cart");
 
 const initialItems = selectAll(".menu-card", menuGrid).map((card) => ({
   id: card.dataset.id,
@@ -46,8 +57,41 @@ let toastTimer;
 let lastRequest;
 let resultReady = false;
 
+function t(key, values = {}) {
+  return (dictionary[key] || key).replace(/\{(\w+)\}/g, (placeholder, name) => values[name] ?? placeholder);
+}
+
+function categoryName(category) {
+  return categoryNames[category] || category;
+}
+
 function price(cents) {
   return money.format(cents / 100);
+}
+
+async function loadLocale() {
+  document.documentElement.lang = locale;
+  select("#current-language").textContent = locale === "hy" ? "ՀԱՅ" : locale.toUpperCase();
+  select(".site-header .brand").href = locale === "en" ? "/" : "/" + locale;
+  for (const link of selectAll("[data-locale]")) {
+    if (link.dataset.locale === locale) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  if (locale === "en") return;
+  try {
+    const localized = (await api(localeAssets))[locale];
+    dictionary = localized.ui;
+    categoryNames = localized.categories;
+    for (const node of selectAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+    for (const [key, attribute] of [["i18nLabel", "aria-label"], ["i18nPlaceholder", "placeholder"], ["i18nAlt", "alt"]]) {
+      for (const node of selectAll(`[data-i18n-${key.slice(4).toLowerCase()}]`)) {
+        const value = node.dataset[key];
+        if (attribute !== "alt" || node.getAttribute(attribute) === value) node.setAttribute(attribute, t(value));
+      }
+    }
+  } catch {
+    // The server-rendered storefront can still be read if the dictionary is unavailable.
+  }
 }
 
 function make(tag, className, value) {
@@ -123,11 +167,11 @@ function makeCard(item) {
   const add = make("button", "add-button");
   add.type = "button";
   add.dataset.add = item.id;
-  add.setAttribute("aria-label", "Add " + item.name + " to cart");
+  add.setAttribute("aria-label", t("Add {name} to cart", { name: item.name }));
   add.append(icon("plus"));
   bottom.append(make("span", "price", price(item.priceCents)), add);
   body.append(
-    make("p", "card-category", item.category),
+    make("p", "card-category", categoryName(item.category)),
     make("h3", "", item.name),
     make("p", "card-description", item.description),
     bottom,
@@ -136,26 +180,37 @@ function makeCard(item) {
   return card;
 }
 
+function searchKey(value) {
+  return value.toLocaleLowerCase(locales[locale]).normalize("NFD").replace(/\p{M}/gu, "");
+}
+
 function displayCategory(category) {
   activeCategory = category;
+  const terms = searchKey(menuSearch.value.trim()).split(/\s+/).filter(Boolean);
+  let visibleDishes = 0;
   for (const button of selectAll("[data-category]", menuFilters)) {
     button.setAttribute("aria-pressed", String(button.dataset.category === category));
   }
   for (const card of selectAll(".menu-card", menuGrid)) {
-    card.hidden = Boolean(category && card.dataset.category !== category);
+    const dish = currentItems.get(card.dataset.id);
+    const matchesCategory = !category || card.dataset.category === category;
+    const searchable = searchKey([dish.name, dish.description, dish.category, categoryName(dish.category)].join(" "));
+    card.hidden = !matchesCategory || !terms.every((term) => searchable.includes(term));
+    if (!card.hidden) visibleDishes++;
   }
+  select("#empty-menu").hidden = visibleDishes > 0 || !currentItems.size;
 }
 
 function renderMenu(items) {
   const categories = [...new Set(items.map((item) => item.category).filter(Boolean))];
   const category = categories.includes(activeCategory) ? activeCategory : "";
   menuFilters.replaceChildren(...["", ...categories].map((name) => {
-    const button = make("button", "filter", name || "All dishes");
+    const button = make("button", "filter", name ? categoryName(name) : t("All dishes"));
     button.type = "button";
     button.dataset.category = name;
     return button;
   }));
-  menuFilters.hidden = !items.length;
+  menuTools.hidden = !items.length;
   menuGrid.replaceChildren(...items.map(makeCard));
   displayCategory(category);
 }
@@ -185,9 +240,26 @@ function applySettings() {
   for (const brandLabel of selectAll("[data-brand]")) {
     brandLabel.textContent = brand;
   }
-  select(".site-header .brand").setAttribute("aria-label", brand + " home");
-  select("#footer-tagline").textContent = settings.tagline || "Armenian food, made at home.";
+  select(".site-header .brand").setAttribute("aria-label", t("{brand} home", { brand }));
+  select("#footer-tagline").textContent = settings.tagline || t("Armenian food, made at home.");
   select("#sample-label").hidden = Boolean(settings.city && !settings.previewOrders);
+  select("#pause-notice").hidden = !settings.ordersPaused;
+  for (const node of selectAll("[data-setting]")) {
+    const value = settings[node.dataset.setting];
+    if (typeof value !== "string") continue;
+    if (node.tagName === "IMG") {
+      if (!value) continue;
+      node.setAttribute("src", value);
+      const isHero = node.dataset.setting === "heroImage";
+      const defaultImage = isHero ? "/assets/kitchen-table.webp" : "/assets/story.webp";
+      node.alt = value === defaultImage
+        ? t(node.dataset.i18nAlt)
+        : t(isHero ? "Armenian home cooking from {brand}" : "A photo from {brand}", { brand });
+    } else {
+      node.textContent = value;
+      node.hidden = !value;
+    }
+  }
   const kitchenLocation = select("#kitchen-location");
   kitchenLocation.hidden = !location;
   select("span", kitchenLocation).textContent = location;
@@ -206,7 +278,7 @@ function applySettings() {
 async function api(path, options) {
   const response = await fetch(path, options);
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+  if (!response.ok) throw new Error(data.error || t("Something went wrong. Please try again."));
   return data;
 }
 
@@ -238,9 +310,11 @@ function showMenuMessage(message) {
 }
 
 async function loadStore() {
+  const store = api("/api/store" + languageQuery).then((value) => ({ value }), () => ({}));
+  await loadLocale();
   try {
-    const response = await api("/api/store");
-    if (!response.settings || !Array.isArray(response.items)) throw new Error("Incomplete menu");
+    const { value: response } = await store;
+    if (!response?.settings || !Array.isArray(response.items)) throw new Error("Incomplete menu");
     settings = response.settings;
     storeStatus = "ready";
     const items = response.items.filter((item) => item.available);
@@ -249,11 +323,11 @@ async function loadStore() {
     saveCart();
     applySettings();
     renderMenu(items);
-    showMenuMessage(items.length ? settings.announcement : "The kitchen is updating the menu. Check back soon.");
+    showMenuMessage(items.length ? settings.announcement : t("The kitchen is updating the menu. Check back soon."));
     trackVisit();
   } catch {
     storeStatus = "unavailable";
-    showMenuMessage("The current menu couldn’t be loaded. Refresh this page to try again.");
+    showMenuMessage(t("The current menu couldn’t be loaded. Refresh this page to try again."));
   }
   renderCart();
 }
@@ -263,29 +337,32 @@ function hasLiveChannel(channel) {
 }
 
 function canOrder() {
-  return Boolean(settings?.previewOrders || Object.keys(channelLabels).some(hasLiveChannel));
+  return !settings?.ordersPaused && Boolean(settings?.previewOrders || Object.keys(channelLabels).some(hasLiveChannel));
 }
 
 function updateCartNotice() {
   const notice = select(".cart-summary p");
   if (storeStatus === "loading") {
-    notice.textContent = "Checking the current menu…";
+    notice.textContent = t("Checking the current menu…");
   } else if (storeStatus === "unavailable") {
-    notice.textContent = "Refresh this page to load the current menu before ordering.";
+    notice.textContent = t("Refresh this page to load the current menu before ordering.");
+  } else if (settings.ordersPaused) {
+    notice.textContent = t("Ordering is temporarily paused. You can keep your cart for later.");
   } else if (!canOrder()) {
-    notice.textContent = "Ordering opens when the kitchen adds its contact details.";
+    notice.textContent = t("Ordering opens when the kitchen adds its contact details.");
   } else {
-    notice.textContent = settings.fulfillment || "Availability and pickup details are confirmed by the kitchen.";
+    notice.textContent = settings.fulfillment || t("Availability and pickup details are confirmed by the kitchen.");
   }
 }
 
 function quantityButton(item, type, quantity, disabled) {
-  const direction = type === "plus" ? "Increase" : quantity === 0 ? "Remove" : "Decrease";
+  const label = type === "plus" ? "Increase {name} quantity" : quantity === 0 ? "Remove {name}" : "Decrease {name} quantity";
   const button = make("button");
   button.type = "button";
   button.dataset.quantity = String(quantity);
   button.dataset.itemId = item.id;
-  button.setAttribute("aria-label", direction + " " + item.name + (quantity ? " quantity" : ""));
+  button.dataset.direction = type;
+  button.setAttribute("aria-label", t(label, { name: item.name }));
   button.disabled = disabled;
   button.append(icon(type));
   return button;
@@ -305,26 +382,53 @@ function makeCartLine(item, quantity) {
   return row;
 }
 
+function showCardQuantities() {
+  for (const button of selectAll("[data-add]", menuGrid)) {
+    const id = button.dataset.add;
+    const item = currentItems.get(id);
+    const count = cart.get(id) || 0;
+    let quantity = select(".dish-quantity", button.parentElement);
+    if (!quantity) {
+      quantity = make("span", "dish-quantity");
+      quantity.setAttribute("aria-hidden", "true");
+      button.before(quantity);
+    }
+    quantity.textContent = count;
+    quantity.hidden = !count;
+    button.classList.toggle("has-items", Boolean(count));
+    const label = count ? "Add {name} to cart, {count} already in cart" : "Add {name} to cart";
+    button.setAttribute("aria-label", t(label, { name: item.name, count }));
+  }
+}
+
 function renderCart() {
   const entries = [...cart].filter(([id]) => currentItems.has(id));
   const count = entries.reduce((number, [, quantity]) => number + quantity, 0);
   const total = entries.reduce((sum, [id, quantity]) => sum + currentItems.get(id).priceCents * quantity, 0);
   select("#cart-count").textContent = count;
-  cartTrigger.setAttribute("aria-label", "Cart, " + count + (count === 1 ? " item" : " items"));
-  select("#cart-total").textContent = price(total);
+  cartTrigger.classList.toggle("has-items", Boolean(count));
+  cartTrigger.setAttribute("aria-label", t(count === 1 ? "Cart, {count} item" : "Cart, {count} items", { count }));
+  const subtotal = price(total);
+  select("#cart-total").textContent = subtotal;
+  select("#checkout-subtotal").textContent = t("Subtotal {total}", { total: subtotal });
+  select("#mobile-cart-count").textContent = count;
+  select("#mobile-cart-total").textContent = subtotal;
+  mobileCartTrigger.setAttribute("aria-label", t("View cart, {count} items, {total}", { count, total: subtotal }));
+  mobileCart.hidden = !count;
   select("#cart-empty").hidden = Boolean(count);
   select("#browse-menu").hidden = Boolean(count);
   select("#cart-summary").hidden = !count;
   continueOrder.disabled = !canOrder() || storeStatus !== "ready";
   updateCartNotice();
   cartList.replaceChildren(...entries.map(([id, quantity]) => makeCartLine(currentItems.get(id), quantity)));
+  showCardQuantities();
 }
 
 function setDrawerPanel(panel) {
   cartPanel.hidden = panel !== cartPanel;
   checkoutPanel.hidden = panel !== checkoutPanel;
   resultPanel.hidden = panel !== resultPanel;
-  select("#cart-title").textContent = panel === checkoutPanel ? "Order request" : panel === resultPanel ? "Order details" : "Your cart";
+  select("#cart-title").textContent = t(panel === checkoutPanel ? "Order request" : panel === resultPanel ? "Order details" : "Your cart");
 }
 
 function openDrawer() {
@@ -339,7 +443,7 @@ function setupChannels() {
     const live = hasLiveChannel(radio.value);
     radio.disabled = !live && !settings.previewOrders;
     const status = select('[data-channel-status="' + radio.value + '"]');
-    status.textContent = live ? "" : settings.previewOrders ? "Test order" : "Unavailable";
+    status.textContent = live ? "" : t(settings.previewOrders ? "Test order" : "Unavailable");
     if (live && !firstLive) firstLive = radio;
     if (!radio.disabled && !firstPreview) firstPreview = radio;
   }
@@ -354,10 +458,10 @@ function updateCheckoutNote() {
   if (submitOrder.disabled) return;
   const selected = select("input[name=channel]:checked", checkoutForm);
   const preview = settings?.previewOrders && selected && !hasLiveChannel(selected.value);
-  select("#checkout-note").textContent = preview
+  select("#checkout-note").textContent = t(preview
     ? "This is a test. The order appears in the owner dashboard without sending a message."
-    : "You’ll review the prepared message before sending it.";
-  submitOrder.textContent = preview ? "Create test order" : "Prepare order";
+    : "You’ll review the prepared message before sending it.");
+  submitOrder.textContent = t(preview ? "Create test order" : "Prepare order");
 }
 
 function setCheckoutError(message) {
@@ -368,20 +472,23 @@ function setCheckoutError(message) {
 
 function showOrderResult(result, channel) {
   const preview = result.order.preview;
-  const label = channelLabels[channel];
+  const label = t(channelLabels[channel]);
   const title = select("#result-title");
-  title.textContent = preview ? "Test order recorded" : "Your order is ready";
-  const orderSummary = "Order " + result.order.number + " · " + price(result.order.totalCents) + ". ";
+  title.textContent = t(preview ? "Test order recorded" : "Your order is ready");
+  const orderSummary = t("Order {number} · {total}.", { number: result.order.number, total: price(result.order.totalCents) }) + " ";
   const description = preview
-    ? "You can view this test in the owner dashboard."
+    ? t("You can view this test in the owner dashboard.")
     : channel === "instagram"
-      ? "Copy the order message, then open Instagram and paste it into the chat. Send the message to request your order."
-      : "Open " + label + " to review and send the prepared message to the kitchen.";
+      ? t("Copy the order message, then open Instagram and paste it into the chat. Send the message to request your order.")
+      : t("Open {label} to review and send the prepared message to the kitchen.", { label });
   select("#result-description").textContent = orderSummary + description;
   select("#order-message").value = result.message;
   const handoffLink = select("#handoff-link");
   handoffLink.hidden = !result.url;
-  handoffLink.textContent = "Open " + label;
+  handoffLink.textContent = t("Open {label}", { label });
+  if (channel === "instagram") select("#copy-order").after(handoffLink);
+  else select("#result-description").after(handoffLink);
+  handoffLink.classList.toggle("after-copy", channel === "instagram");
   if (result.url) {
     handoffLink.href = result.url;
     if (channel === "email") handoffLink.removeAttribute("target");
@@ -400,6 +507,12 @@ menuFilters.addEventListener("click", (event) => {
   const button = event.target.closest(".filter");
   if (button) displayCategory(button.dataset.category);
 });
+menuSearch.addEventListener("input", () => displayCategory(activeCategory));
+select("#clear-menu-filters").addEventListener("click", () => {
+  menuSearch.value = "";
+  displayCategory("");
+  menuSearch.focus();
+});
 
 menuGrid.addEventListener("click", (event) => {
   const button = event.target.closest("[data-add]");
@@ -408,22 +521,21 @@ menuGrid.addEventListener("click", (event) => {
   if (!item) return;
   const quantity = cart.get(item.id) || 0;
   if (!quantity && cart.size >= maxDistinctItems) {
-    notify("Your cart can hold up to " + maxDistinctItems + " different dishes.");
+    notify(t("Your cart can hold up to {count} different dishes.", { count: maxDistinctItems }));
     return;
   }
   if (quantity >= maxQuantity) {
-    notify("You’ve reached the quantity limit for " + item.name + ".");
+    notify(t("You’ve reached the quantity limit for {name}.", { name: item.name }));
     return;
   }
   changeQuantity(item.id, quantity + 1);
-  notify(item.name + " added to cart.");
+  notify(t("{name} added to cart.", { name: item.name }));
 });
 
 cartList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-quantity]");
   if (!button) return;
-  const { itemId, quantity } = button.dataset;
-  const direction = button.getAttribute("aria-label").startsWith("Increase") ? "plus" : "minus";
+  const { itemId, quantity, direction } = button.dataset;
   changeQuantity(itemId, Number(quantity));
   const newButtons = selectAll("[data-item-id]", cartList).filter((control) => control.dataset.itemId === itemId);
   const focus = direction === "plus" ? newButtons.at(-1) : newButtons[0];
@@ -432,6 +544,7 @@ cartList.addEventListener("click", (event) => {
 });
 
 cartTrigger.addEventListener("click", openDrawer);
+mobileCartTrigger.addEventListener("click", openDrawer);
 select("#close-cart").addEventListener("click", () => drawer.close());
 drawer.addEventListener("click", (event) => {
   if (event.target === drawer && event.clientX < drawer.getBoundingClientRect().left) drawer.close();
@@ -462,7 +575,7 @@ checkoutForm.addEventListener("submit", async (event) => {
   const channel = form.get("channel");
   const name = form.get("name").trim();
   if (!channel || !name) {
-    setCheckoutError("Enter your name and choose a contact method.");
+    setCheckoutError(t("Enter your name and choose a contact method."));
     return;
   }
 
@@ -476,10 +589,10 @@ checkoutForm.addEventListener("submit", async (event) => {
   const payload = JSON.stringify(order);
   if (payload !== lastRequest?.payload) lastRequest = { payload, id: crypto.randomUUID() };
   submitOrder.disabled = true;
-  submitOrder.textContent = "Preparing…";
+  submitOrder.textContent = t("Preparing…");
   setCheckoutError("");
   try {
-    const result = await post("/api/orders", { ...order, requestId: lastRequest.id });
+    const result = await post("/api/orders" + languageQuery, { ...order, requestId: lastRequest.id });
     if (!result.order || typeof result.message !== "string") throw new Error("The order couldn’t be loaded. Please retry.");
     for (const { id, quantity } of order.items) {
       const remaining = (cart.get(id) || 0) - quantity;
@@ -492,7 +605,7 @@ checkoutForm.addEventListener("submit", async (event) => {
     lastRequest = undefined;
     showOrderResult(result, channel);
   } catch (error) {
-    setCheckoutError(error.message);
+    setCheckoutError(t(error.message));
   } finally {
     submitOrder.disabled = false;
     updateCheckoutNote();
@@ -504,13 +617,23 @@ select("#copy-order").addEventListener("click", async () => {
   const feedback = select("#copy-result");
   try {
     await navigator.clipboard.writeText(message.value);
-    feedback.textContent = "Order message copied.";
+    feedback.textContent = t("Order message copied.");
   } catch {
     message.focus();
     message.select();
-    feedback.textContent = "Select and copy the order message to use it in your chat.";
+    feedback.textContent = t("Select and copy the order message to use it in your chat.");
   }
 });
 
-renderCart();
+const languageSwitcher = select(".language-switcher");
+document.addEventListener("click", (event) => {
+  if (languageSwitcher.open && !languageSwitcher.contains(event.target)) languageSwitcher.open = false;
+});
+languageSwitcher.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !languageSwitcher.open) return;
+  languageSwitcher.open = false;
+  select("summary", languageSwitcher).focus();
+});
+
+if (locale === "en") renderCart();
 void loadStore();

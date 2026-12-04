@@ -12,6 +12,16 @@ const DEFAULT_SETTINGS = {
   locale: 'en-US',
   fulfillment: 'Pickup by arrangement',
   announcement: '',
+  ordersPaused: false,
+  heroTitle: 'From our kitchen',
+  heroAccent: 'to your table.',
+  heroDescription: 'Hand-rolled tolma, bread from the oven, and Armenian favorites made for sharing.',
+  heroImage: '/assets/kitchen-table.webp',
+  storyTitle: 'There’s room',
+  storyAccent: 'at our table.',
+  storyDescription: 'In an Armenian home, there’s always another plate to set out. That feeling is what inspired Apricot & Lavash, a home kitchen cooking Armenian favorites to order.',
+  storyImage: '/assets/story.webp',
+  translations: {},
 }
 
 const STARTER_MENU = [
@@ -37,6 +47,14 @@ const MINUTE = 60 * SECOND
 const DAY = 24 * 60 * MINUTE
 const SESSION_SECONDS = 8 * 60 * 60
 const MAX_BODY_BYTES = 400_000
+const STOREFRONT_IMAGES = { heroImage: 'hero', storyImage: 'story' }
+const STOREFRONT_IMAGE_PATH = '/media/storefront/'
+const LANGUAGES = ['en', 'hy', 'ru']
+const CONTENT_TRANSLATION_LIMITS = {
+  heroTitle: 100, heroAccent: 100, heroDescription: 700,
+  storyTitle: 100, storyAccent: 100, storyDescription: 700,
+}
+const MENU_TRANSLATION_LIMITS = { name: 100, description: 500 }
 const USD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const MENU_USD = new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2,
@@ -126,6 +144,7 @@ function menuItem(row) {
     available: Boolean(row.available),
     featured: Boolean(row.featured),
     sortOrder: row.sort_order,
+    translations: JSON.parse(row.translations || '{}'),
   }
 }
 
@@ -136,7 +155,7 @@ function menuValues(item) {
   ]
 }
 
-async function readSettings(db) {
+async function readSettingsRow(db) {
   const lookup = () => db.prepare('SELECT data FROM site_settings WHERE id = 1').first()
   let row = await lookup()
   if (!row) {
@@ -152,7 +171,15 @@ async function readSettings(db) {
     ])
     row = await lookup()
   }
+  return row
+}
+
+function decodeSettings(row) {
   return { ...DEFAULT_SETTINGS, ...JSON.parse(row.data) }
+}
+
+async function readSettings(db) {
+  return decodeSettings(await readSettingsRow(db))
 }
 
 async function readMenu(db, includeUnavailable = false) {
@@ -167,10 +194,67 @@ function isPreview(env) {
   return env.PREVIEW_ORDERS === 'true'
 }
 
+function storefrontImageUrl(settings, key) {
+  if (!settings[key].startsWith('data:')) return settings[key]
+  const version = settings[`${key}Version`]
+  return STOREFRONT_IMAGE_PATH + STOREFRONT_IMAGES[key] + (version ? `?v=${version}` : '')
+}
+
+function publicSettings(settings, env) {
+  const { heroImageVersion, storyImageVersion, ...fields } = settings
+  return {
+    ...fields,
+    heroImage: storefrontImageUrl(settings, 'heroImage'),
+    storyImage: storefrontImageUrl(settings, 'storyImage'),
+    previewOrders: isPreview(env),
+  }
+}
+
 async function readStore(db, env, forAdmin = false) {
   const settings = await readSettings(db)
   const items = await readMenu(db, forAdmin)
-  return { settings: { ...settings, previewOrders: isPreview(env) }, items }
+  return { settings: publicSettings(settings, env), items }
+}
+
+function normalizeLanguage(value) {
+  return LANGUAGES.includes(value) ? value : 'en'
+}
+
+async function localeDictionary(request, env, language) {
+  if (language === 'en' || !env.ASSETS) return {}
+  const response = await fetchAsset(request, env, '/assets/storefront-locales.json')
+  if (!response.ok || !response.headers.get('Content-Type')?.includes('json')) return {}
+  const dictionary = await response.json()
+  return dictionary[language] || {}
+}
+
+function localizeFields(source, defaults, dictionary, language, fields) {
+  const { translations, ...localized } = source
+  const overrides = translations?.[language]
+  for (const key of fields) {
+    if (overrides?.[key]) {
+      localized[key] = overrides[key]
+    } else if (source[key] === defaults?.[key] && typeof dictionary?.[key] === 'string') {
+      localized[key] = dictionary[key]
+    }
+  }
+  return localized
+}
+
+function localizeStore({ settings, items }, language, dictionary) {
+  return {
+    settings: localizeFields(
+      settings, DEFAULT_SETTINGS, dictionary.settings, language,
+      [...Object.keys(CONTENT_TRANSLATION_LIMITS), 'tagline', 'fulfillment'],
+    ),
+    items: items.map((item) => localizeFields(
+      item,
+      STARTER_MENU.find((initial) => initial.id === item.id),
+      dictionary.dishes?.[item.id],
+      language,
+      Object.keys(MENU_TRANSLATION_LIMITS),
+    )),
+  }
 }
 
 function optionalHttps(input, label) {
@@ -218,7 +302,28 @@ function normalizeFacebook(value) {
   return url.href
 }
 
-function validateSettings(data, current) {
+function validateTranslations(data, current = {}, fields) {
+  if (data === undefined) return current
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw invalid('Enter valid translations.')
+  const next = { ...current }
+  for (const language of ['hy', 'ru']) {
+    if (!Object.hasOwn(data, language)) continue
+    const values = data[language]
+    if (!values || typeof values !== 'object' || Array.isArray(values)) throw invalid('Enter valid translations.')
+    const localized = { ...next[language] }
+    for (const [key, max] of Object.entries(fields)) {
+      if (!Object.hasOwn(values, key)) continue
+      const value = boundedText(values[key], 'Translation', max)
+      if (value) localized[key] = value
+      else delete localized[key]
+    }
+    if (Object.keys(localized).length) next[language] = localized
+    else delete next[language]
+  }
+  return next
+}
+
+async function validateSettings(data, current) {
   const field = (key, label, max, options) =>
     boundedText(Object.hasOwn(data, key) ? data[key] : current[key], label, max, options)
   const email = field('email', 'Email address', 160)
@@ -235,6 +340,11 @@ function validateSettings(data, current) {
   } catch {
     throw invalid('Enter a valid locale such as en-US.')
   }
+  const ordersPaused = Object.hasOwn(data, 'ordersPaused') ? data.ordersPaused : current.ordersPaused
+  if (typeof ordersPaused !== 'boolean') throw invalid('Order availability must be a checkbox.')
+  const images = await Promise.all(
+    Object.keys(STOREFRONT_IMAGES).map((key) => validateStorefrontImage(data, current, key)),
+  )
   return {
     brand: field('brand', 'Business name', 90, { required: true }),
     tagline: field('tagline', 'Tagline', 160),
@@ -249,6 +359,15 @@ function validateSettings(data, current) {
     locale,
     fulfillment: field('fulfillment', 'Pickup details', 220),
     announcement: field('announcement', 'Announcement', 220),
+    ordersPaused,
+    heroTitle: field('heroTitle', 'Hero title', 100) || DEFAULT_SETTINGS.heroTitle,
+    heroAccent: field('heroAccent', 'Hero accent', 100),
+    heroDescription: field('heroDescription', 'Hero description', 700),
+    storyTitle: field('storyTitle', 'Story title', 100) || DEFAULT_SETTINGS.storyTitle,
+    storyAccent: field('storyAccent', 'Story accent', 100),
+    storyDescription: field('storyDescription', 'Story description', 700),
+    translations: validateTranslations(data.translations, current.translations, CONTENT_TRANSLATION_LIMITS),
+    ...Object.assign({}, ...images),
   }
 }
 
@@ -261,6 +380,45 @@ function validateImage(value) {
   ) return image
   if (/^data:image\/(webp|jpeg|png);base64,[a-zA-Z\d+/]+={0,2}$/.test(image)) return image
   return optionalHttps(image, 'image URL').href
+}
+
+function inlineImage(image) {
+  return image.match(/^data:(image\/(?:webp|jpeg|png));base64,(.+)$/)
+}
+
+function decodeImageBase64(encoded) {
+  if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(encoded)
+  return Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))
+}
+
+function hasImageSignature(contentType, encoded) {
+  let header
+  try {
+    header = atob(encoded.slice(0, 16))
+  } catch {
+    return false
+  }
+  if (contentType === 'image/jpeg') return header.startsWith('\xff\xd8\xff')
+  if (contentType === 'image/png') return header.startsWith('\x89PNG\r\n\x1a\n')
+  return header.startsWith('RIFF') && header.slice(8, 12) === 'WEBP'
+}
+
+async function validateStorefrontImage(data, current, key) {
+  const versionKey = `${key}Version`
+  if (!Object.hasOwn(data, key)) return { [key]: current[key], [versionKey]: current[versionKey] }
+  const input = boundedText(data[key], 'Image', 350_000)
+  if (input === storefrontImageUrl(current, key)) return { [key]: current[key], [versionKey]: current[versionKey] }
+  if (!input) return { [key]: DEFAULT_SETTINGS[key] }
+  const image = validateImage(input)
+  const upload = inlineImage(image)
+  if (!upload) {
+    if (image.length > 2048) throw invalid('The image URL must be at most 2048 characters.')
+    return { [key]: image }
+  }
+  if (upload[2].length % 4 !== 0 || !hasImageSignature(upload[1], upload[2])) {
+    throw invalid('Upload a valid WebP, JPEG, or PNG image.')
+  }
+  return { [key]: image, [versionKey]: (await digest(image)).slice(0, 20) }
 }
 
 function validateItem(data, oldItem) {
@@ -279,6 +437,7 @@ function validateItem(data, oldItem) {
     available: source.available,
     featured: source.featured,
     sortOrder: integer(source.sortOrder, 'Display order', 0, 10_000),
+    translations: validateTranslations(data.translations, oldItem.translations, MENU_TRANSLATION_LIMITS),
   }
 }
 
@@ -305,24 +464,25 @@ async function digest(value) {
   return hex(await crypto.subtle.digest('SHA-256', encoder.encode(value)))
 }
 
-function orderResponse(row) {
+function orderResponse(row, copy = {}) {
   const order = orderRecord(row)
+  const reference = { brand: row.brand, number: order.number }
   const lines = [
-    `Hello ${row.brand}! I’d like to request order ${order.number}.`,
+    interpolate(copy.greeting || 'Hello {brand}! I’d like to request order {number}.', reference),
     '',
-    ...order.items.map((item) => `${item.quantity} × ${item.name} — ${USD.format(item.priceCents * item.quantity / 100)}`),
+    ...order.items.map((item) => `${item.quantity} × ${item.messageName || item.name} — ${USD.format(item.priceCents * item.quantity / 100)}`),
     '',
-    `Total: ${USD.format(order.totalCents / 100)}`,
+    interpolate(copy.total || 'Total: {total}', { total: USD.format(order.totalCents / 100) }),
   ]
-  if (order.name) lines.push(`Name: ${order.name}`)
-  if (order.contact) lines.push(`Contact: ${order.contact}`)
-  if (order.note) lines.push(`Pickup request or note: ${order.note}`)
+  if (order.name) lines.push(interpolate(copy.name || 'Name: {name}', order))
+  if (order.contact) lines.push(interpolate(copy.contact || 'Contact: {contact}', order))
+  if (order.note) lines.push(interpolate(copy.note || 'Pickup request or note: {note}', order))
   const message = lines.join('\n')
   let url = null
   if (!order.preview) {
     if (order.channel === 'email') {
       const address = encodeURIComponent(row.recipient).replace('%40', '@')
-      const subject = encodeURIComponent(`Order request ${order.number}`)
+      const subject = encodeURIComponent(interpolate(copy.subject || 'Order request {number}', reference))
       url = `mailto:${address}?subject=${subject}&body=${encodeURIComponent(message.replaceAll('\n', '\r\n'))}`
     } else if (order.channel === 'whatsapp') {
       url = `https://wa.me/${row.recipient}?text=${encodeURIComponent(message)}`
@@ -361,18 +521,24 @@ function normalizeOrder(data) {
 
 async function submitOrder(request, env, db) {
   const data = normalizeOrder(await readBody(request, 16_000))
-  const requestHash = await digest(JSON.stringify(data))
+  const language = normalizeLanguage(new URL(request.url).searchParams.get('lang'))
+  const [requestHash, dictionary] = await Promise.all([
+    digest(JSON.stringify(language === 'en' ? data : { ...data, language })),
+    localeDictionary(request, env, language),
+  ])
   const findExisting = () => db.prepare('SELECT * FROM order_requests WHERE request_id = ?')
     .bind(data.requestId).first()
   const respond = (row, status) => {
     if (row.request_hash !== requestHash) throw new HttpError(409, 'Start a new request when you change your order.')
-    return json(orderResponse(row), status)
+    return json(orderResponse(row, dictionary.order), status)
   }
 
   const existing = await findExisting()
   if (existing) return respond(existing, 200)
 
   const settings = await readSettings(db)
+  const paused = () => new HttpError(409, 'The kitchen has paused new orders. Please check back soon.')
+  if (settings.ordersPaused) throw paused()
   const recipient = settings[data.channel]
   const preview = !recipient && isPreview(env)
   if (!recipient && !preview) {
@@ -380,13 +546,22 @@ async function submitOrder(request, env, db) {
   }
   const placeholders = data.selection.map(() => '?').join(', ')
   const { results } = await db.prepare(
-    `SELECT id, name, price_cents FROM menu_items WHERE available = 1 AND id IN (${placeholders})`,
+    `SELECT id, name, price_cents, translations FROM menu_items WHERE available = 1 AND id IN (${placeholders})`,
   ).bind(...data.selection.map(([id]) => id)).all()
   const dishes = new Map(results.map((item) => [item.id, item]))
   const items = data.selection.map(([id, quantity]) => {
     const item = dishes.get(id)
     if (!item) throw new HttpError(409, 'A dish is no longer available. Check the menu and try again.')
-    return { id, name: item.name, priceCents: item.price_cents, quantity }
+    const line = { id, name: item.name, priceCents: item.price_cents, quantity }
+    if (language === 'en') return line
+    const translated = localizeFields(
+      { name: item.name, translations: JSON.parse(item.translations) },
+      STARTER_MENU.find((initial) => initial.id === id),
+      dictionary.dishes?.[id],
+      language,
+      ['name'],
+    )
+    return translated.name === item.name ? line : { ...line, messageName: translated.name }
   })
   const total = items.reduce((sum, item) => sum + item.priceCents * item.quantity, 0)
   const id = crypto.randomUUID()
@@ -395,13 +570,19 @@ async function submitOrder(request, env, db) {
     `INSERT INTO order_requests (
       id, request_id, request_hash, number, customer_name, contact, note, channel,
       recipient, brand, status, preview, total_cents, items, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?)
+    ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?
+    WHERE NOT EXISTS (
+      SELECT 1 FROM site_settings WHERE id = 1 AND json_extract(data, '$.ordersPaused') = 1
+    )
     ON CONFLICT(request_id) DO NOTHING RETURNING *`,
   ).bind(
     id, data.requestId, requestHash, number, data.name, data.contact, data.note, data.channel,
     recipient, settings.brand, Number(preview), total, JSON.stringify(items), new Date().toISOString(),
   ).first()
-  return inserted ? respond(inserted, 201) : respond(await findExisting(), 200)
+  if (inserted) return respond(inserted, 201)
+  const concurrent = await findExisting()
+  if (concurrent) return respond(concurrent, 200)
+  throw paused()
 }
 
 function visitSource(request, data) {
@@ -537,6 +718,9 @@ async function dashboard(db, env) {
   const totals = orderStats.results[0]
   return json({
     ...state,
+    defaultContent: Object.fromEntries(
+      Object.keys(CONTENT_TRANSLATION_LIMITS).map((key) => [key, DEFAULT_SETTINGS[key]]),
+    ),
     orders: orderRows.results.map(orderRecord),
     stats: {
       periodDays,
@@ -552,11 +736,16 @@ async function dashboard(db, env) {
 }
 
 async function updateSettings(request, env, db) {
-  const data = await readBody(request, 20_000)
-  const current = await readSettings(db)
-  const settings = validateSettings(data, current)
-  await db.prepare('UPDATE site_settings SET data = ? WHERE id = 1').bind(JSON.stringify(settings)).run()
-  return json({ settings: { ...settings, previewOrders: isPreview(env) } })
+  const data = await readBody(request, 750_000)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await readSettingsRow(db)
+    const settings = await validateSettings(data, decodeSettings(row))
+    const saved = await db.prepare(
+      'UPDATE site_settings SET data = ? WHERE id = 1 AND data = ? RETURNING id',
+    ).bind(JSON.stringify(settings), row.data).first()
+    if (saved) return json({ settings: publicSettings(settings, env) })
+  }
+  throw new HttpError(409, 'Settings changed while you were saving. Refresh and try again.')
 }
 
 async function createItem(request, db) {
@@ -573,9 +762,9 @@ async function createItem(request, db) {
   const item = validateItem(data, oldItem)
   await db.prepare(
     `INSERT INTO menu_items
-    (id, name, description, category, price_cents, image, available, featured, sort_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).bind(item.id, ...menuValues(item)).run()
+    (id, name, description, category, price_cents, image, available, featured, sort_order, translations)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).bind(item.id, ...menuValues(item), JSON.stringify(item.translations)).run()
   return json({ item }, 201)
 }
 
@@ -586,8 +775,8 @@ async function updateItem(request, db, id) {
   const item = validateItem(data, menuItem(current))
   const row = await db.prepare(
     `UPDATE menu_items SET name = ?, description = ?, category = ?, price_cents = ?,
-    image = ?, available = ?, featured = ?, sort_order = ? WHERE id = ? RETURNING *`,
-  ).bind(...menuValues(item), id).first()
+    image = ?, available = ?, featured = ?, sort_order = ?, translations = ? WHERE id = ? RETURNING *`,
+  ).bind(...menuValues(item), JSON.stringify(item.translations), id).first()
   if (!row) throw new HttpError(404, 'That dish was not found.')
   return json({ item: menuItem(row) })
 }
@@ -611,7 +800,14 @@ function verifyOrigin(request) {
 async function handleApi(request, env, path) {
   const { method } = request
   if (method !== 'GET' && method !== 'HEAD') verifyOrigin(request)
-  if (path === '/api/store' && method === 'GET') return json(await readStore(requireDb(env), env))
+  if (path === '/api/store' && method === 'GET') {
+    const language = normalizeLanguage(new URL(request.url).searchParams.get('lang'))
+    const [store, dictionary] = await Promise.all([
+      readStore(requireDb(env), env),
+      localeDictionary(request, env, language),
+    ])
+    return json(localizeStore(store, language, dictionary))
+  }
   if (path === '/api/visit' && method === 'POST') return recordVisit(request, requireDb(env))
   if (path === '/api/orders' && method === 'POST') return submitOrder(request, env, requireDb(env))
   if (path === '/api/admin/login' && method === 'POST') return login(request, env, requireDb(env))
@@ -640,14 +836,24 @@ const escapeMarkup = (value) => String(value).replace(/[&<>"']/g, (symbol) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[symbol])
 
-function canonicalUrl(settings, env) {
-  return settings.domain && !isPreview(env) ? `https://${settings.domain}/` : ''
+function localePath(language) {
+  return language === 'en' ? '/' : `/${language}`
 }
 
-function menuSchema(settings, items, canonical) {
+function canonicalUrl(settings, env, language = 'en') {
+  return settings.domain && !isPreview(env) ? `https://${settings.domain}${localePath(language)}` : ''
+}
+
+function languageAlternates(canonical) {
+  const origin = new URL(canonical).origin
+  return [...LANGUAGES.map((language) => [language, origin + localePath(language)]), ['x-default', origin + '/']]
+}
+
+function menuSchema(settings, items, canonical, language, categories) {
   const groups = new Map()
   for (const item of items) {
-    if (!groups.has(item.category)) groups.set(item.category, [])
+    const category = categories?.[item.category] || item.category
+    if (!groups.has(category)) groups.set(category, [])
     const dish = {
       '@type': 'MenuItem',
       name: item.name,
@@ -657,7 +863,7 @@ function menuSchema(settings, items, canonical) {
     if (item.image.startsWith('/') || item.image.startsWith('https://')) {
       dish.image = new URL(item.image, canonical).href
     }
-    groups.get(item.category).push(dish)
+    groups.get(category).push(dish)
   }
   const sameAs = [
     settings.instagram && `https://www.instagram.com/${settings.instagram}/`,
@@ -666,14 +872,16 @@ function menuSchema(settings, items, canonical) {
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'FoodEstablishment',
-    '@id': `${canonical}#kitchen`,
+    '@id': `${new URL(canonical).origin}/#kitchen`,
     name: settings.brand,
     url: canonical,
     description: settings.tagline,
+    image: new URL(settings.heroImage, canonical).href,
     servesCuisine: 'Armenian',
     hasMenu: {
       '@type': 'Menu',
       url: `${canonical}#menu`,
+      inLanguage: language,
       hasMenuSection: [...groups].map(([name, hasMenuItem]) => ({ '@type': 'MenuSection', name, hasMenuItem })),
     },
   }
@@ -700,53 +908,139 @@ function menuSchema(settings, items, canonical) {
 
 const iconMarkup = (name) => `<svg class="icon" aria-hidden="true"><use href="#icon-${name}"></use></svg>`
 
-function menuMarkup(items) {
-  if (!items.length) return '<p class="menu-notice">The menu will be updated soon.</p>'
+function interpolate(template, values) {
+  return template.replace(/\{(\w+)\}/g, (original, key) => Object.hasOwn(values, key) ? values[key] : original)
+}
+
+function menuMarkup(items, dictionary) {
+  if (!items.length) {
+    return `<p class="menu-notice">${escapeMarkup(dictionary.ui?.['The menu will be updated soon.'] || 'The menu will be updated soon.')}</p>`
+  }
   return items.map((item) => {
     const id = escapeMarkup(item.id)
     const name = escapeMarkup(item.name)
     const category = escapeMarkup(item.category)
+    const categoryLabel = escapeMarkup(dictionary.categories?.[item.category] || item.category)
     const description = escapeMarkup(item.description)
+    const addLabel = escapeMarkup(interpolate(dictionary.ui?.['Add {name} to cart'] || 'Add {name} to cart', { name: item.name }))
     const image = item.image
       ? `<img class="dish-photo" src="${escapeMarkup(item.image)}" alt="${name}" width="800" height="600" loading="lazy">`
       : `<div class="photo-placeholder" aria-hidden="true">${iconMarkup('bag')}</div>`
     return `<article class="menu-card" data-id="${id}" data-category="${category}" data-price="${item.priceCents}">
       ${image}
       <div class="card-body">
-        <p class="card-category">${category}</p>
+        <p class="card-category">${categoryLabel}</p>
         <h3>${name}</h3>
         <p class="card-description">${description}</p>
         <div class="card-bottom">
           <span class="price">${MENU_USD.format(item.priceCents / 100)}</span>
-          <button type="button" class="add-button" data-add="${id}" aria-label="Add ${name} to cart">${iconMarkup('plus')}</button>
+          <button type="button" class="add-button" data-add="${id}" aria-label="${addLabel}">${iconMarkup('plus')}</button>
         </div>
       </div>
     </article>`
   }).join('\n')
 }
 
-function seoHtml(template, settings, items, canonical, origin) {
+const HERO_IMAGE_ALT = 'An Armenian table with grilled khorovats, grape leaf tolma, lavash, and pomegranate'
+
+function storefrontImageAlt(settings, key, seo = {}) {
+  if (key === 'storyImage') {
+    if (settings.storyImage === DEFAULT_SETTINGS.storyImage) {
+      return seo.storyImageAlt || 'Lavash and fresh Armenian flatbreads on a kitchen table'
+    }
+    return interpolate(seo.storyCustomImageAlt || 'A photo from {brand}', settings)
+  }
+  return settings.heroImage === DEFAULT_SETTINGS.heroImage
+    ? seo.ogImageAlt || HERO_IMAGE_ALT
+    : interpolate(seo.ogCustomImageAlt || 'Armenian home cooking from {brand}', settings)
+}
+
+function storefrontMarkup(template, settings, dictionary) {
+  return template
+    .replace(/(<span data-brand>)[^<]*/g, (_, tag) => tag + escapeMarkup(settings.brand))
+    .replace(/(<p id="footer-tagline">)[^<]*/, (_, tag) => tag + escapeMarkup(settings.tagline))
+    .replace(/<p\b[^>]*\bid="pause-notice"[^>]*>/, (tag) =>
+      settings.ordersPaused ? tag.replace(/\shidden(?=\s|>)/, '') : tag,
+    )
+    .replace(/<p\b[^>]*\bid="sample-label"[^>]*>/, (tag) =>
+      settings.city && !settings.previewOrders ? tag.replace(/>$/, ' hidden>') : tag,
+    )
+    .replace(/<!-- store-(hero|story)-(title|accent|description) -->[\s\S]*?<!-- \/store-\1-\2 -->/g, (_, section, part) => {
+      const field = section + part[0].toUpperCase() + part.slice(1)
+      return escapeMarkup(settings[field])
+    })
+    .replace(/<img data-setting="(heroImage|storyImage)" src="[^"]*"[^>]*>/g, (tag, key) => {
+      const photo = tag.replace(/src="[^"]*"/, () => `src="${escapeMarkup(settings[key])}"`)
+      return photo.replace(/alt="[^"]*"/, () => `alt="${escapeMarkup(storefrontImageAlt(settings, key, dictionary.seo))}"`)
+    })
+}
+
+function unescapeMarkup(value) {
+  return value.replace(/&(amp|lt|gt|quot|apos|#39);/g, (_, entity) => ({
+    amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'",
+  })[entity])
+}
+
+function localizeMarkup(template, language, dictionary) {
+  const ui = dictionary.ui || {}
+  const attributeNames = { placeholder: 'placeholder', label: 'aria-label', alt: 'alt' }
+  return template
+    .replace(/(<html\b[^>]*\blang=")[^"]*"/, (_, open) => `${open}${language}"`)
+    .replace(/(<([a-z][a-z\d-]*)\b[^>]*\bdata-i18n="([^"]+)"[^>]*>)[^<]*(<\/\2>)/gi, (tag, open, _type, key, close) => {
+      const translation = ui[unescapeMarkup(key)]
+      return typeof translation === 'string' ? `${open}${escapeMarkup(translation)}${close}` : tag
+    })
+    .replace(/<[a-z][a-z\d-]*\b[^>]*\bdata-i18n-(?:placeholder|label|alt)="[^"]*"[^>]*>/gi, (tag) => {
+      let localized = tag
+      for (const [suffix, attribute] of Object.entries(attributeNames)) {
+        const key = tag.match(new RegExp(`\\bdata-i18n-${suffix}="([^"]*)"`))?.[1]
+        if (!key || typeof ui[unescapeMarkup(key)] !== 'string') continue
+        const value = escapeMarkup(ui[unescapeMarkup(key)])
+        localized = localized.replace(new RegExp(`(\\s${attribute}=")[^"]*"`), (_, open) => `${open}${value}"`)
+      }
+      return localized
+    })
+    .replace(/<a\b[^>]*\bdata-locale="(en|hy|ru)"[^>]*>/g, (tag, locale) => {
+      const cleaned = tag.replace(/\saria-current="page"/, '')
+      return locale === language ? cleaned.replace(/>$/, ' aria-current="page">') : cleaned
+    })
+    .replace(/(<[a-z][a-z\d-]*\b[^>]*\bid="current-language"[^>]*>)[^<]*/i, (_, open) => open + language.toUpperCase())
+}
+
+function seoHtml(template, settings, items, canonical, origin, language, dictionary) {
   const area = [settings.city, settings.state].filter(Boolean).join(', ')
-  const title = `${settings.brand} | Armenian Home Cooking${area ? ` in ${area}` : ''}`
-  const description = `Browse the menu and request an order from ${settings.brand}, a small-batch Armenian home kitchen${area ? ` in ${area}` : ''}.`
+  const seo = dictionary.seo || {}
+  const title = interpolate(
+    (area ? seo.titleWithLocation : seo.title) || `{brand} | Armenian Home Cooking${area ? ' in {location}' : ''}`,
+    { brand: settings.brand, location: area },
+  )
+  const description = interpolate(
+    (area ? seo.descriptionWithLocation : seo.description) || `Browse the menu and request an order from {brand}, a small-batch Armenian home kitchen${area ? ' in {location}' : ''}.`,
+    { brand: settings.brand, location: area },
+  )
   const canonicalMarkup = canonical
-    ? `<link rel="canonical" href="${escapeMarkup(canonical)}">\n<meta property="og:url" content="${escapeMarkup(canonical)}">`
+    ? [
+      `<link rel="canonical" href="${escapeMarkup(canonical)}">`,
+      ...languageAlternates(canonical).map(([locale, url]) => `<link rel="alternate" hreflang="${locale}" href="${escapeMarkup(url)}">`),
+      `<meta property="og:url" content="${escapeMarkup(canonical)}">`,
+    ].join('\n')
     : '<meta name="robots" content="noindex, nofollow">'
-  const image = escapeMarkup(new URL('/assets/hero.webp', canonical || origin).href)
+  const image = escapeMarkup(new URL(settings.heroImage, canonical || origin).href)
   const shareMarkup = [
     `<meta property="og:site_name" content="${escapeMarkup(settings.brand)}">`,
+    `<meta property="og:locale" content="${{ en: 'en_US', hy: 'hy_AM', ru: 'ru_RU' }[language]}">`,
     `<meta property="og:image" content="${image}">`,
-    '<meta property="og:image:alt" content="An Armenian table with grilled meat, grape leaf tolma, lavash, and fresh herbs">',
+    `<meta property="og:image:alt" content="${escapeMarkup(storefrontImageAlt(settings, 'heroImage', seo))}">`,
     `<meta name="twitter:image" content="${image}">`,
   ].join('\n')
-  return template
+  return storefrontMarkup(localizeMarkup(template, language, dictionary), settings, dictionary)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeMarkup(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${escapeMarkup(description)}">`)
     .replace(/<meta property="og:title" content="[^"]*">/, () => `<meta property="og:title" content="${escapeMarkup(title)}">`)
     .replace(/<meta property="og:description" content="[^"]*">/, () => `<meta property="og:description" content="${escapeMarkup(description)}">`)
     .replace('<!-- store-canonical -->', () => `${canonicalMarkup}\n${shareMarkup}`)
-    .replace('<!-- store-schema -->', () => canonical ? menuSchema(settings, items, canonical) : '')
-    .replace(/<!-- store-menu-start -->[\s\S]*?<!-- store-menu-end -->/, () => menuMarkup(items))
+    .replace('<!-- store-schema -->', () => canonical ? menuSchema(settings, items, canonical, language, dictionary.categories) : '')
+    .replace(/<!-- store-menu-start -->[\s\S]*?<!-- store-menu-end -->/, () => menuMarkup(items, dictionary))
 }
 
 function plain(body, contentType = 'text/plain; charset=utf-8', status = 200) {
@@ -773,9 +1067,31 @@ function withRobots(response, body = response.body) {
   return new Response(body, { status: response.status, headers })
 }
 
+async function serveStorefrontImage(request, env, section) {
+  const key = section + 'Image'
+  const settings = await readSettings(requireDb(env))
+  const image = settings[key]
+  const upload = inlineImage(image)
+  if (!upload) return plain('Image not found.', undefined, 404)
+  const version = settings[`${key}Version`] || (await digest(image)).slice(0, 20)
+  const versioned = new URL(request.url).searchParams.get('v') === version
+  const tag = `"${version}"`
+  const headers = {
+    'Cache-Control': versioned ? 'public, max-age=86400, immutable' : 'no-cache',
+    'Content-Type': upload[1],
+    'ETag': tag,
+    'X-Content-Type-Options': 'nosniff',
+  }
+  if (request.headers.get('If-None-Match') === tag) return new Response(null, { status: 304, headers })
+  const body = request.method === 'HEAD' ? null : decodeImageBase64(upload[2])
+  return new Response(body, { headers })
+}
+
 async function handlePage(request, env, path) {
   const head = request.method === 'HEAD'
   if (request.method !== 'GET' && !head) return plain('Method not allowed.', undefined, 405)
+  const storefrontImage = path.match(/^\/media\/storefront\/(hero|story)$/)
+  if (storefrontImage) return serveStorefrontImage(request, env, storefrontImage[1])
   if (path === '/robots.txt' || path === '/sitemap.xml') {
     const settings = env.DB ? await readSettings(env.DB) : DEFAULT_SETTINGS
     const canonical = canonicalUrl(settings, env)
@@ -785,8 +1101,15 @@ async function handlePage(request, env, path) {
         : 'User-agent: *\nDisallow: /\n')
     }
     if (!canonical) return plain(head ? null : 'Sitemap unavailable.', undefined, 404)
+    const alternates = languageAlternates(canonical)
+    const links = alternates.map(([locale, url]) =>
+      `<xhtml:link rel="alternate" hreflang="${locale}" href="${escapeMarkup(url)}"/>`,
+    ).join('')
+    const entries = alternates.slice(0, LANGUAGES.length).map(([, url]) =>
+      `<url><loc>${escapeMarkup(url)}</loc>${links}</url>`,
+    ).join('')
     return plain(
-      head ? null : `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${escapeMarkup(canonical)}</loc></url></urlset>`,
+      head ? null : `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${entries}</urlset>`,
       'application/xml; charset=utf-8',
     )
   }
@@ -794,20 +1117,27 @@ async function handlePage(request, env, path) {
     const page = await fetchAsset(request, env, '/admin.html')
     return withRobots(page, head ? null : page.body)
   }
-  if (path === '/' || path === '/index.html') {
+  const languageRoute = path.match(/^\/(hy|ru)\/?$/)
+  if (path === '/' || path === '/index.html' || languageRoute) {
     const page = await fetchAsset(request, env, '/index.html')
     if (!page.ok) return page
-    const { settings, items } = env.DB
-      ? await readStore(env.DB, env)
-      : { settings: DEFAULT_SETTINGS, items: STARTER_MENU }
-    const canonical = canonicalUrl(settings, env)
+    const language = normalizeLanguage(languageRoute?.[1])
+    const [store, dictionary] = await Promise.all([
+      env.DB
+        ? readStore(env.DB, env)
+        : { settings: DEFAULT_SETTINGS, items: STARTER_MENU },
+      localeDictionary(request, env, language),
+    ])
+    const { settings, items } = localizeStore(store, language, dictionary)
+    const canonical = canonicalUrl(settings, env, language)
     const headers = new Headers(page.headers)
     headers.delete('Content-Length')
     headers.delete('Content-Encoding')
     headers.delete('ETag')
     headers.set('Cache-Control', 'no-cache')
+    headers.set('Content-Language', language)
     if (!canonical) headers.set('X-Robots-Tag', 'noindex, nofollow')
-    return new Response(head ? null : seoHtml(await page.text(), settings, items, canonical, new URL(request.url).origin), {
+    return new Response(head ? null : seoHtml(await page.text(), settings, items, canonical, new URL(request.url).origin, language, dictionary), {
       status: page.status,
       headers,
     })

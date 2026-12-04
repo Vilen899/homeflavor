@@ -28,6 +28,7 @@
     <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="icon-photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m5 20 5-5 3 2 4-5 4 5"/></symbol>
+    <symbol id="icon-storefront" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18m-14 4h5m-5 4h3"/></symbol>
   </svg>
 
   <section class="entry" id="entry" aria-label="Owner sign-in">
@@ -58,6 +59,7 @@
         <button type="button" data-view="overview" aria-current="page"><svg><use href="#icon-overview"/></svg>Overview</button>
         <button type="button" data-view="orders"><svg><use href="#icon-orders"/></svg>Orders</button>
         <button type="button" data-view="menu"><svg><use href="#icon-menu"/></svg>Menu</button>
+        <button type="button" data-view="storefront"><svg><use href="#icon-storefront"/></svg>Storefront</button>
         <button type="button" data-view="settings"><svg><use href="#icon-settings"/></svg>Settings</button>
       </nav>
       <div class="sidebar-bottom">
@@ -72,8 +74,12 @@
           <div><h1 tabindex="-1">Overview</h1><p>Storefront activity and sales over the last 30 days.</p></div>
           <button type="button" id="refresh" class="button"><svg><use href="#icon-refresh"/></svg>Refresh</button>
         </header>
-        <p class="notice test-notice" id="preview-notice" hidden>Channels without contact details accept test requests. Test requests stay out of your sales totals.</p>
         <div class="metrics" id="metrics"></div>
+        <section class="panel launch-panel">
+          <header><h2>Order channels</h2><button type="button" data-view="settings" class="text-button">Edit contacts</button></header>
+          <ul class="channel-list" id="channel-list"></ul>
+          <p class="pane-help" id="channel-help"></p>
+        </section>
         <div class="analytics">
           <section class="panel activity-panel">
             <header><h2>Daily activity</h2><div class="legend"><span>Visits</span><span>Orders</span></div></header>
@@ -117,6 +123,82 @@
         <div class="dishes" id="dish-list"></div>
       </div>
 
+      <div class="page" id="view-storefront" hidden>
+        <header class="page-header">
+          <div><h1 tabindex="-1">Storefront</h1><p>Edit the homepage text and photos. Preview your changes before saving them to the live site.</p></div>
+        </header>
+        <form id="storefront-form" class="editor-form">
+          <div class="editor-language" role="group" aria-label="Homepage content language">
+            <button type="button" data-editor-language="en" aria-pressed="true">English</button>
+            <button type="button" data-editor-language="hy" lang="hy" aria-pressed="false">Հայերեն</button>
+            <button type="button" data-editor-language="ru" lang="ru" aria-pressed="false">Русский</button>
+            <p id="translation-help" class="field-help" hidden>Leave a translation blank to use the default text.</p>
+          </div>
+          <section class="panel editor-panel" data-editor="hero">
+            <header><h2>Homepage hero</h2></header>
+            <div class="editor-grid">
+              <div class="editor-fields">
+                <label>Headline<input name="heroTitle" maxlength="100" required></label>
+                <label>Accent line<input name="heroAccent" maxlength="100"></label>
+                <label>Description<textarea name="heroDescription" maxlength="700" rows="3"></textarea></label>
+                <div class="editor-photo">
+                  <label>Photo URL<input name="heroImage" maxlength="2048" placeholder="https://…"></label>
+                  <label class="file-label">Upload photo<input type="file" data-photo-file accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"></label>
+                  <p data-photo-state class="field-help" role="status" hidden></p>
+                  <button type="button" class="text-button" data-reset-photo>Use original photo</button>
+                </div>
+              </div>
+              <figure class="editor-preview">
+                <figcaption>Live preview</figcaption>
+                <div class="preview-hero">
+                  <img data-preview-photo src="/assets/kitchen-table.webp" alt="" referrerpolicy="no-referrer">
+                  <div class="preview-blurb">
+                    <p class="preview-kicker">Armenian home cooking</p>
+                    <h3><span data-preview-title></span> <em data-preview-accent></em></h3>
+                    <p data-preview-description></p>
+                  </div>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <section class="panel editor-panel" data-editor="story">
+            <header><h2>Kitchen story</h2></header>
+            <div class="editor-grid">
+              <div class="editor-fields">
+                <label>Headline<input name="storyTitle" maxlength="100" required></label>
+                <label>Accent line<input name="storyAccent" maxlength="100"></label>
+                <label>Description<textarea name="storyDescription" maxlength="700" rows="4"></textarea></label>
+                <div class="editor-photo">
+                  <label>Photo URL<input name="storyImage" maxlength="2048" placeholder="https://…"></label>
+                  <label class="file-label">Upload photo<input type="file" data-photo-file accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"></label>
+                  <p data-photo-state class="field-help" role="status" hidden></p>
+                  <button type="button" class="text-button" data-reset-photo>Use original photo</button>
+                </div>
+              </div>
+              <figure class="editor-preview">
+                <figcaption>Live preview</figcaption>
+                <div class="preview-story">
+                  <img data-preview-photo src="/assets/story.webp" alt="" referrerpolicy="no-referrer">
+                  <div class="preview-blurb">
+                    <p class="preview-kicker">Our kitchen</p>
+                    <h3><span data-preview-title></span> <em data-preview-accent></em></h3>
+                    <p data-preview-description></p>
+                  </div>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <p class="notice error" id="storefront-error" role="alert" hidden></p>
+          <div class="editor-actions">
+            <span id="storefront-state" role="status">All changes saved</span>
+            <button type="button" class="button" id="discard-storefront">Discard changes</button>
+            <button type="submit" class="button primary" id="save-storefront">Save changes</button>
+          </div>
+        </form>
+      </div>
+
       <div class="page" id="view-settings" hidden>
         <header class="page-header">
           <div><h1 tabindex="-1">Settings</h1><p>Update your business details and where you receive orders.</p></div>
@@ -138,7 +220,11 @@
               <label>WhatsApp number<input name="whatsapp" type="tel" maxlength="35" placeholder="+1 555 000 0000"></label>
               <label>Instagram handle<input name="instagram" maxlength="150" placeholder="@yourkitchen"></label>
               <label>Facebook page URL<input name="facebook" type="url" maxlength="220" placeholder="https://www.facebook.com/yourkitchen"></label>
-              <p class="field-help full">Add your email, WhatsApp number or Instagram handle to enable that order channel.</p>
+              <p class="field-help full">Saving a recipient enables order handoff for that channel.</p>
+              <label class="pause-orders full">
+                <input name="ordersPaused" type="checkbox" role="switch">
+                <span>Pause new orders<span class="field-help">Customers can still browse the menu. You can continue to manage existing orders.</span></span>
+              </label>
             </div>
           </section>
           <section class="panel field-panel">
@@ -169,6 +255,22 @@
         <datalist id="categories"></datalist>
         <label>Price in USD<input required name="price" inputmode="decimal" type="number" min="0" max="10000" step="0.01" placeholder="15.00"></label>
         <label class="full">Description<textarea name="description" rows="3" maxlength="500"></textarea></label>
+        <details class="translation-details full">
+          <summary>Հայերեն <span lang="en">Armenian</span></summary>
+          <div class="fields">
+            <label class="full">Dish name<input name="hyName" lang="hy" maxlength="100"></label>
+            <label class="full">Description<textarea name="hyDescription" lang="hy" maxlength="500" rows="2"></textarea></label>
+            <p class="field-help full">Leave a field blank to use the default text.</p>
+          </div>
+        </details>
+        <details class="translation-details full">
+          <summary>Русский <span lang="en">Russian</span></summary>
+          <div class="fields">
+            <label class="full">Dish name<input name="ruName" lang="ru" maxlength="100"></label>
+            <label class="full">Description<textarea name="ruDescription" lang="ru" maxlength="500" rows="2"></textarea></label>
+            <p class="field-help full">Leave a field blank to use the default text.</p>
+          </div>
+        </details>
         <div class="full photo-picker">
           <img id="dish-photo-preview" alt="Dish photo preview" referrerpolicy="no-referrer" hidden>
           <div id="dish-photo-placeholder" class="photo-placeholder"><svg aria-hidden="true"><use href="#icon-photo"/></svg></div>
