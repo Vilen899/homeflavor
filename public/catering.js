@@ -97,8 +97,12 @@ function updateChannels() {
 }
 
 function showStoreDetails() {
-  const brand = settings.brand || "Apricot & Lavash";
-  all("[data-brand]").forEach(node => { node.textContent = brand; });
+  const brand = settings.brand || "HomeFlavor";
+  for (const brandLabel of all("[data-brand]")) {
+    brandLabel.textContent = brand;
+    brandLabel.hidden = brand === "HomeFlavor";
+    brandLabel.previousElementSibling.hidden = !brandLabel.hidden;
+  }
   select(".site-header .brand").setAttribute("aria-label", t("{brand} home", { brand }));
   const region = settings.deliveryArea || [settings.city, settings.state].filter(Boolean).join(", ");
   const locationNote = select("#catering-location");

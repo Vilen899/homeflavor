@@ -1,4 +1,4 @@
-# Apricot & Lavash
+# HomeFlavor
 
 A USD storefront for an Armenian home kitchen that delivers everyday meals and caters gatherings. The site has English, Armenian, and Russian delivery routes (`/`, `/hy`, `/ru`) and corresponding catering pages (`/catering`, `/hy/catering`, `/ru/catering`). The owner dashboard lives at `/admin`. The deployment uses a Cloudflare Worker and a D1 binding named `DB`.
 

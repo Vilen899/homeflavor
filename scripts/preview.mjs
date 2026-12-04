@@ -113,4 +113,4 @@ createServer(async (incoming, outgoing) => {
     if (!outgoing.headersSent) outgoing.writeHead(500);
     outgoing.end('Internal server error');
   }
-}).listen(port, host, () => console.log('Apricot & Lavash is listening on ' + host + ':' + port));
+}).listen(port, host, () => console.log('HomeFlavor is listening on ' + host + ':' + port));

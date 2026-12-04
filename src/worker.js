@@ -1,5 +1,5 @@
 const DEFAULT_SETTINGS = {
-  brand: 'Apricot & Lavash',
+  brand: 'HomeFlavor',
   tagline: 'Armenian food, made at home.',
   city: '',
   state: '',
@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS = {
 }
 
 const LEGACY_SETTINGS = {
+  brand: 'Apricot & Lavash',
   fulfillment: 'Pickup by arrangement',
   heroDescription: 'Hand-rolled tolma, bread from the oven, and Armenian favorites made for sharing.',
   storyDescription: 'In an Armenian home, there’s always another plate to set out. That feeling is what inspired Apricot & Lavash, a home kitchen cooking Armenian favorites to order.',
@@ -989,6 +990,7 @@ function kitchenSchema(settings, items, canonical, language, dictionary, family)
     url: origin + localePath(language),
     description: settings.tagline,
     image: new URL(settings.heroImage, canonical).href,
+    logo: new URL('/assets/homeflavor-mark.png', canonical).href,
     servesCuisine: 'Armenian',
   }
   if (family === 'home') {
@@ -1300,7 +1302,7 @@ export default {
       const message = error instanceof HttpError
         ? error.message
         : 'Something went wrong. Please try again shortly.'
-      if (status === 500) console.error('Apricot & Lavash request failed:', error)
+      if (status === 500) console.error('HomeFlavor request failed:', error)
       return isApi ? json({ error: message }, status) : plain(message, undefined, status)
     }
   },

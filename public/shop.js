@@ -241,9 +241,11 @@ function setFooterLink(id, url) {
 function applySettings() {
   const location = [settings.city, settings.state].filter(Boolean).join(", ");
   const deliveryArea = settings.deliveryArea || location;
-  const brand = settings.brand || "Apricot & Lavash";
+  const brand = settings.brand || "HomeFlavor";
   for (const brandLabel of selectAll("[data-brand]")) {
     brandLabel.textContent = brand;
+    brandLabel.hidden = brand === "HomeFlavor";
+    brandLabel.previousElementSibling.hidden = !brandLabel.hidden;
   }
   select(".site-header .brand").setAttribute("aria-label", t("{brand} home", { brand }));
   select("#footer-tagline").textContent = settings.tagline || t("Armenian food, made at home.");

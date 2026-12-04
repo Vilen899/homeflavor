@@ -5,7 +5,7 @@
 }
 
 .catering-hero {
-  background: radial-gradient(ellipse at 74% 25%, #68323f 0%, #47212e 42%, var(--wine-dark) 79%);
+  background: radial-gradient(ellipse at 74% 25%, #5b344e 0%, #3e2639 42%, var(--wine-dark) 79%);
   color: var(--cream);
 }
 
@@ -35,7 +35,7 @@ html[lang="hy"] .catering-intro h1 {
 .catering-lede {
   max-width: 37ch;
   margin: 1.3rem 0 0;
-  color: #f3e0d7;
+  color: #f0e3d9;
 }
 
 .catering-art {
@@ -44,7 +44,7 @@ html[lang="hy"] .catering-intro h1 {
   justify-self: end;
   margin: 0;
   padding: 8px;
-  border: 1px solid #f3b28880;
+  border: 1px solid var(--frame-line);
   border-radius: 40% 40% 13px 13px / 19% 19% 13px 13px;
 }
 
@@ -58,7 +58,7 @@ html[lang="hy"] .catering-intro h1 {
 
 .catering-art figcaption {
   margin: .45rem .4rem .1rem;
-  color: #f3d9ca;
+  color: #eddbcc;
   font-size: .76rem;
   text-align: right;
 }
@@ -116,7 +116,7 @@ html[lang="hy"] .catering-page h2 {
 
 .catering-booking {
   padding-block: clamp(2.8rem, 6vw, 5.5rem);
-  background: #efe0d3;
+  background: var(--stone);
 }
 
 .catering-booking-inner {
@@ -148,10 +148,10 @@ html[lang="hy"] .catering-page h2 {
 .catering-card {
   min-width: 0;
   padding: clamp(1rem, 3.65vw, 2.5rem);
-  border: 1px solid #ddc2ad;
+  border: 1px solid var(--field-border);
   border-radius: 16px;
   background: var(--paper);
-  box-shadow: 0 12px 28px #572a1e0d;
+  box-shadow: 0 12px 28px #30232c0d;
 }
 
 .catering-card fieldset {
@@ -193,7 +193,7 @@ html[lang="hy"] .catering-page h2 {
   min-width: 0;
   min-height: 44px;
   padding: 9px 11px;
-  border: 1px solid #dec6b8;
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: #fffdf9;
   color: var(--ink);
@@ -227,7 +227,7 @@ html[lang="hy"] .catering-page h2 {
   column-gap: 5px;
   min-height: 46px;
   padding: 6px 8px;
-  border: 1px solid #dec6b8;
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   color: var(--ink);
   cursor: pointer;
@@ -238,7 +238,7 @@ html[lang="hy"] .catering-page h2 {
 
 .catering-channel-options label:has(:checked) {
   border-color: var(--rust);
-  background: #f6e6d8;
+  background: var(--soft);
 }
 
 .catering-channel-options label:has(:disabled) {
@@ -270,7 +270,7 @@ html[lang="hy"] .catering-page h2 {
   margin: 0 0 .9rem;
   padding: .7rem .8rem;
   border-radius: 7px;
-  background: #f5e6d9;
+  background: var(--soft);
   color: var(--ink);
 }
 
@@ -334,11 +334,11 @@ html[lang="hy"] .catering-page h2 {
 
 .catering-questions details {
   padding: 1rem 0;
-  border-bottom: 1px solid #dfcabb;
+  border-bottom: 1px solid var(--field-border);
 }
 
 .catering-questions details:first-child {
-  border-top: 1px solid #dfcabb;
+  border-top: 1px solid var(--field-border);
 }
 
 .catering-questions summary {
