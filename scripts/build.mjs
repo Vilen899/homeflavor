@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { STARTER_MENU } from '../src/homeflavor-menu.js';
 
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
@@ -55,8 +56,11 @@ await cp('.openai/hosting.json', 'dist/.openai/hosting.json');
 await cp('migrations', 'dist/drizzle', { recursive: true });
 
 const worker = await readFile('src/worker.js', 'utf8');
-const entry = worker.replace(/export default (?=\{|\w)/, 'const application = ');
-if (entry === worker) throw new Error('Could not locate the worker export');
+const workerWithMenu = worker.replace(/^import \{ STARTER_MENU \} from '\.\/homeflavor-menu\.js'$/m,
+  () => 'const STARTER_MENU = ' + JSON.stringify(STARTER_MENU));
+if (workerWithMenu === worker) throw new Error('Could not locate the starter menu import');
+const entry = workerWithMenu.replace(/export default (?=\{|\w)/, 'const application = ');
+if (entry === workerWithMenu) throw new Error('Could not locate the worker export');
 
 const bundle = entry + '\nconst assets = ' + JSON.stringify(assets) + `;
 const embeddedAssets = {

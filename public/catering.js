@@ -19,12 +19,16 @@ const message = select("#catering-message");
 const copyStatus = select("#catering-copy-status");
 const date = select("#catering-date");
 const contact = select("#catering-contact");
+const guests = select("#catering-guests");
+const notes = select("#catering-note");
 const channelNames = { email: "Email", whatsapp: "WhatsApp", instagram: "Instagram" };
+const maxNoteLength = 600;
 
 let dictionary = {};
 let settings;
 let pending;
 let sending = false;
+let familyPackSize = 0;
 
 function t(key, variables = {}) {
   const translation = Object.hasOwn(dictionary, key) ? dictionary[key] : key;
@@ -112,6 +116,24 @@ function showStoreDetails() {
   }
 }
 
+function showFamilyPacks() {
+  for (const description of all("[data-family-pack-included]")) {
+    const pack = settings.familyPacks?.find(pack => pack.size === Number(description.dataset.familyPackIncluded));
+    description.textContent = pack?.included || t("Tell us which dishes you’d like in this pack.");
+  }
+}
+
+function familyPackLabel() {
+  return familyPackSize ? t("Family order for {count} people", { count: familyPackSize }) : "";
+}
+
+function showFamilySelection() {
+  const label = familyPackLabel();
+  select("#catering-pack-selection").hidden = !label;
+  select("#catering-pack-summary").textContent = label;
+  notes.maxLength = maxNoteLength - (label ? label.length + 1 : 0);
+}
+
 function setDateMinimum() {
   const today = new Date();
   const pad = value => String(value).padStart(2, "0");
@@ -134,7 +156,7 @@ function getRequest() {
     deliveryDate: get("deliveryDate"),
     guests: Number(get("guests")),
     occasion: get("occasion"),
-    note: get("note"),
+    note: [familyPackLabel(), get("note")].filter(Boolean).join("\n"),
     channel: get("channel"),
   };
 }
@@ -186,6 +208,23 @@ function showResult(data, details) {
 
 channelRadios.forEach(radio => radio.addEventListener("change", setChannelNote));
 contact.addEventListener("input", () => contact.setCustomValidity(""));
+for (const link of all("[data-family-pack]")) {
+  link.addEventListener("click", () => {
+    if (sending) return;
+    if (form.hidden) resetRequest();
+    familyPackSize = Number(link.dataset.familyPack);
+    guests.value = String(familyPackSize);
+    showFamilySelection();
+    showError("");
+    select("#request-title").focus({ preventScroll: true });
+  });
+}
+select("#catering-pack-clear").addEventListener("click", () => {
+  familyPackSize = 0;
+  showFamilySelection();
+  showError("");
+  guests.focus();
+});
 form.addEventListener("submit", async event => {
   event.preventDefault();
   if (sending || fields.disabled) return;
@@ -194,6 +233,11 @@ form.addEventListener("submit", async event => {
   if (!contactLooksValid(details.contact)) {
     contact.setCustomValidity(t("Enter a valid email address or phone number."));
     contact.reportValidity();
+    return;
+  }
+  if (details.note.length > maxNoteLength) {
+    showError("Shorten your notes before sending your request.");
+    notes.focus();
     return;
   }
   const signature = JSON.stringify(details);
@@ -228,14 +272,20 @@ select("#catering-copy").addEventListener("click", async () => {
   }
 });
 
-select("#catering-reset").addEventListener("click", () => {
+function resetRequest() {
   pending = undefined;
+  familyPackSize = 0;
   result.hidden = true;
   form.hidden = false;
   form.reset();
   setDateMinimum();
+  showFamilySelection();
   showError("");
   updateChannels();
+}
+
+select("#catering-reset").addEventListener("click", () => {
+  resetRequest();
   select("#catering-name").focus();
 });
 
@@ -267,6 +317,7 @@ async function initialize() {
     dictionary = localized;
     applyTranslations();
   }
+  showFamilySelection();
   showAvailability("Checking request availability…");
   const data = await store;
   if (!data.settings) {
@@ -275,6 +326,7 @@ async function initialize() {
   }
   settings = data.settings;
   showStoreDetails();
+  showFamilyPacks();
   updateChannels();
   trackVisit();
 }

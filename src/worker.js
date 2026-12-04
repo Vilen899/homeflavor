@@ -1,3 +1,7 @@
+const FAMILY_PACK_SIZES = [5, 10, 20]
+
+import { STARTER_MENU } from './homeflavor-menu.js'
+
 const DEFAULT_SETTINGS = {
   brand: 'HomeFlavor',
   tagline: 'Armenian food, made at home.',
@@ -25,6 +29,7 @@ const DEFAULT_SETTINGS = {
   storyAccent: 'at our table.',
   storyDescription: 'In an Armenian home, there’s always another plate to set out. Our home kitchen cooks Armenian favorites for everyday delivery and gatherings.',
   storyImage: '/assets/story.webp',
+  familyPacks: FAMILY_PACK_SIZES.map((size) => ({ size, included: '', translations: {} })),
   translations: {},
 }
 
@@ -34,21 +39,6 @@ const LEGACY_SETTINGS = {
   heroDescription: 'Hand-rolled tolma, bread from the oven, and Armenian favorites made for sharing.',
   storyDescription: 'In an Armenian home, there’s always another plate to set out. That feeling is what inspired Apricot & Lavash, a home kitchen cooking Armenian favorites to order.',
 }
-
-const STARTER_MENU = [
-  { id: 'khorovats', name: 'Armenian Beef Khorovats', category: 'Mains', priceCents: 2400, description: 'Charcoal-grilled beef, sweet onions and fresh herbs, served with lavash.' },
-  { id: 'tolma', name: 'Grape Leaf Tolma', category: 'Mains', priceCents: 1800, description: 'Tender grape leaves rolled around savory beef, rice and fragrant herbs.' },
-  { id: 'lahmajun', name: 'Lahmajun', category: 'Bakery', priceCents: 1200, description: 'Thin, crisp flatbread with spiced ground beef, tomato and parsley.' },
-  { id: 'jingyalov', name: 'Jingyalov Hats', category: 'Bakery', priceCents: 1100, description: 'Hand-rolled flatbread stuffed with a generous mix of fresh greens.' },
-  { id: 'gata', name: 'Armenian Gata', category: 'Desserts', priceCents: 1000, description: 'Golden Armenian pastry with a tender, buttery sugar filling.' },
-  { id: 'salad', name: 'Pomegranate & Herb Salad', category: 'Sides', priceCents: 900, description: 'Fresh herbs and crisp vegetables with ruby pomegranate and lemon.' },
-].map((item, index) => ({
-  ...item,
-  image: `/assets/${item.id}.webp`,
-  available: true,
-  featured: index === 0,
-  sortOrder: index + 1,
-}))
 
 const CHANNELS = ['email', 'whatsapp', 'instagram']
 const STATUSES = ['requested', 'confirmed', 'completed', 'cancelled']
@@ -65,7 +55,8 @@ const CONTENT_TRANSLATION_LIMITS = {
   heroTitle: 100, heroAccent: 100, heroDescription: 700,
   storyTitle: 100, storyAccent: 100, storyDescription: 700,
 }
-const MENU_TRANSLATION_LIMITS = { name: 100, description: 500 }
+const INCLUDED_TRANSLATION_LIMITS = { included: 700 }
+const MENU_TRANSLATION_LIMITS = { name: 100, description: 500, ...INCLUDED_TRANSLATION_LIMITS }
 const USD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const MENU_USD = new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2,
@@ -152,6 +143,8 @@ function menuItem(row) {
     description: row.description,
     category: row.category,
     priceCents: row.price_cents,
+    pricePending: Boolean(row.price_pending),
+    included: row.included || '',
     image: row.image,
     available: Boolean(row.available),
     featured: Boolean(row.featured),
@@ -164,6 +157,7 @@ function menuValues(item) {
   return [
     item.name, item.description, item.category, item.priceCents, item.image,
     Number(item.available), Number(item.featured), item.sortOrder,
+    Number(Boolean(item.pricePending)), item.included || '',
   ]
 }
 
@@ -174,10 +168,10 @@ async function readSettingsRow(db) {
     await db.batch([
       ...STARTER_MENU.map((item) => db.prepare(
         `INSERT OR IGNORE INTO menu_items
-          (id, name, description, category, price_cents, image, available, featured, sort_order)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+          (id, name, description, category, price_cents, image, available, featured, sort_order, price_pending, included, translations)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         WHERE NOT EXISTS (SELECT 1 FROM site_settings WHERE id = 1)`,
-      ).bind(item.id, ...menuValues(item))),
+      ).bind(item.id, ...menuValues(item), JSON.stringify(item.translations))),
       db.prepare('INSERT OR IGNORE INTO site_settings (id, data) VALUES (1, ?)')
         .bind(JSON.stringify(DEFAULT_SETTINGS)),
     ])
@@ -259,11 +253,15 @@ function localizeFields(source, defaults, dictionary, language, fields) {
 }
 
 function localizeStore({ settings, items }, language, dictionary) {
+  const localizedSettings = localizeFields(
+    settings, DEFAULT_SETTINGS, dictionary.settings, language,
+    [...Object.keys(CONTENT_TRANSLATION_LIMITS), 'tagline', 'fulfillment'],
+  )
   return {
-    settings: localizeFields(
-      settings, DEFAULT_SETTINGS, dictionary.settings, language,
-      [...Object.keys(CONTENT_TRANSLATION_LIMITS), 'tagline', 'fulfillment'],
-    ),
+    settings: {
+      ...localizedSettings,
+      familyPacks: settings.familyPacks.map((pack) => localizeFields(pack, null, null, language, ['included'])),
+    },
     items: items.map((item) => localizeFields(
       item,
       STARTER_MENU.find((initial) => initial.id === item.id),
@@ -340,6 +338,27 @@ function validateTranslations(data, current = {}, fields) {
   return next
 }
 
+function validateFamilyPacks(data, current) {
+  if (data === undefined) return current
+  if (!Array.isArray(data) || data.length > FAMILY_PACK_SIZES.length) {
+    throw invalid('Enter the family packs for 5, 10, or 20 people.')
+  }
+  const previous = new Map(current.map((pack) => [pack.size, pack]))
+  const edits = new Map()
+  for (const pack of data) {
+    if (!pack || !FAMILY_PACK_SIZES.includes(pack.size) || edits.has(pack.size)) {
+      throw invalid('Use each family pack size only once.')
+    }
+    const existing = previous.get(pack.size)
+    edits.set(pack.size, {
+      size: pack.size,
+      included: Object.hasOwn(pack, 'included') ? boundedText(pack.included, 'What is included', 700) : existing.included,
+      translations: validateTranslations(pack.translations, existing.translations, INCLUDED_TRANSLATION_LIMITS),
+    })
+  }
+  return FAMILY_PACK_SIZES.map((size) => edits.get(size) || previous.get(size))
+}
+
 function deliveryCityLabel(city) {
   return city.normalize('NFKC').trim()
     .replace(/(?:\s*,\s*|\s+)(?:ca|california)\.?$/i, '')
@@ -410,6 +429,7 @@ async function validateSettings(data, current) {
     storyTitle: field('storyTitle', 'Story title', 100) || DEFAULT_SETTINGS.storyTitle,
     storyAccent: field('storyAccent', 'Story accent', 100),
     storyDescription: field('storyDescription', 'Story description', 700),
+    familyPacks: validateFamilyPacks(data.familyPacks, current.familyPacks),
     translations: validateTranslations(data.translations, current.translations, CONTENT_TRANSLATION_LIMITS),
     ...Object.assign({}, ...images),
   }
@@ -471,12 +491,16 @@ function validateItem(data, oldItem) {
   if (typeof source.available !== 'boolean' || typeof source.featured !== 'boolean') {
     throw invalid('Availability and featured must be checkboxes.')
   }
+  if (typeof source.pricePending !== 'boolean') throw invalid('Price pending must be a checkbox.')
+  const price = source.pricePending && source.priceCents == null ? oldItem.priceCents ?? 0 : source.priceCents
   return {
     id: oldItem.id,
     name: boundedText(source.name, 'Dish name', 100, { required: true }),
     description: boundedText(source.description, 'Description', 500),
+    included: boundedText(source.included, 'What is included', 700),
     category,
-    priceCents: integer(source.priceCents, 'Price in cents', 0, 1_000_000),
+    priceCents: integer(price, 'Price in cents', 0, 1_000_000),
+    pricePending: source.pricePending,
     image: validateImage(source.image),
     available: source.available,
     featured: source.featured,
@@ -633,12 +657,15 @@ function normalizeOrder(data, kind) {
 async function resolveDishPrices(db, selection, language, dictionary) {
   const placeholders = selection.map(() => '?').join(', ')
   const { results } = await db.prepare(
-    `SELECT id, name, price_cents, translations FROM menu_items WHERE available = 1 AND id IN (${placeholders})`,
+    `SELECT id, name, price_cents, price_pending, translations FROM menu_items WHERE available = 1 AND id IN (${placeholders})`,
   ).bind(...selection.map(([id]) => id)).all()
   const dishes = new Map(results.map((item) => [item.id, item]))
   return selection.map(([id, quantity]) => {
     const item = dishes.get(id)
     if (!item) throw new HttpError(409, 'A dish is no longer available. Check the menu and try again.')
+    if (item.price_pending) {
+      throw new HttpError(409, 'A dish in your cart is waiting for a price. Remove it and try again.', { code: 'menu_price_pending' })
+    }
     const line = { id, name: item.name, priceCents: item.price_cents, quantity }
     if (language === 'en') return line
     const translated = localizeFields(
@@ -895,16 +922,18 @@ async function createItem(request, db) {
   const oldItem = {
     id: crypto.randomUUID(),
     description: '',
+    included: '',
     image: '',
     available: true,
     featured: false,
+    pricePending: false,
     sortOrder: 100,
   }
   const item = validateItem(data, oldItem)
   await db.prepare(
     `INSERT INTO menu_items
-    (id, name, description, category, price_cents, image, available, featured, sort_order, translations)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    (id, name, description, category, price_cents, image, available, featured, sort_order, price_pending, included, translations)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(item.id, ...menuValues(item), JSON.stringify(item.translations)).run()
   return json({ item }, 201)
 }
@@ -916,7 +945,8 @@ async function updateItem(request, db, id) {
   const item = validateItem(data, menuItem(current))
   const row = await db.prepare(
     `UPDATE menu_items SET name = ?, description = ?, category = ?, price_cents = ?,
-    image = ?, available = ?, featured = ?, sort_order = ?, translations = ? WHERE id = ? RETURNING *`,
+    image = ?, available = ?, featured = ?, sort_order = ?, price_pending = ?, included = ?, translations = ?
+    WHERE id = ? RETURNING *`,
   ).bind(...menuValues(item), JSON.stringify(item.translations), id).first()
   if (!row) throw new HttpError(404, 'That dish was not found.')
   return json({ item: menuItem(row) })
@@ -1014,23 +1044,18 @@ function deliveryArea(settings) {
   return settings.deliveryArea || settings.deliveryCities.join(', ') || [settings.city, settings.state].filter(Boolean).join(', ')
 }
 
+function menuGroups(items) {
+  const groups = new Map(['Mains', 'Bakery & Desserts', 'Breads', 'Sides'].map((category) => [category, []]))
+  for (const item of items) {
+    const category = ['Bakery', 'Desserts'].includes(item.category) ? 'Bakery & Desserts' : item.category
+    if (!groups.has(category)) groups.set(category, [])
+    groups.get(category).push(item)
+  }
+  return [...groups].filter(([, dishes]) => dishes.length)
+}
+
 function kitchenSchema(settings, items, canonical, language, dictionary, family) {
   const origin = new URL(canonical).origin
-  const groups = new Map()
-  for (const item of items) {
-    const category = dictionary.categories?.[item.category] || item.category
-    if (!groups.has(category)) groups.set(category, [])
-    const dish = {
-      '@type': 'MenuItem',
-      name: item.name,
-      description: item.description,
-      offers: { '@type': 'Offer', price: (item.priceCents / 100).toFixed(2), priceCurrency: 'USD' },
-    }
-    if (item.image.startsWith('/') || item.image.startsWith('https://')) {
-      dish.image = new URL(item.image, canonical).href
-    }
-    groups.get(category).push(dish)
-  }
   const sameAs = [
     settings.instagram && `https://www.instagram.com/${settings.instagram}/`,
     settings.facebook,
@@ -1050,7 +1075,20 @@ function kitchenSchema(settings, items, canonical, language, dictionary, family)
       '@type': 'Menu',
       url: `${canonical}#menu`,
       inLanguage: language,
-      hasMenuSection: [...groups].map(([name, hasMenuItem]) => ({ '@type': 'MenuSection', name, hasMenuItem })),
+      hasMenuSection: menuGroups(items).map(([category, dishes]) => ({
+        '@type': 'MenuSection',
+        name: dictionary.categories?.[category] || category,
+        hasMenuItem: dishes.map((item) => {
+          const dish = { '@type': 'MenuItem', name: item.name, description: item.description }
+          if (!item.pricePending) {
+            dish.offers = { '@type': 'Offer', price: (item.priceCents / 100).toFixed(2), priceCurrency: 'USD' }
+          }
+          if (item.image.startsWith('/') || item.image.startsWith('https://')) {
+            dish.image = new URL(item.image, canonical).href
+          }
+          return dish
+        }),
+      })),
     }
   }
   if (sameAs.length) kitchen.sameAs = sameAs
@@ -1083,32 +1121,45 @@ function interpolate(template, values) {
   return template.replace(/\{(\w+)\}/g, (original, key) => Object.hasOwn(values, key) ? values[key] : original)
 }
 
-function menuMarkup(items, dictionary) {
-  if (!items.length) {
-    return `<p class="menu-notice">${escapeMarkup(dictionary.ui?.['The menu will be updated soon.'] || 'The menu will be updated soon.')}</p>`
-  }
-  return items.map((item) => {
-    const id = escapeMarkup(item.id)
-    const name = escapeMarkup(item.name)
-    const category = escapeMarkup(item.category)
-    const categoryLabel = escapeMarkup(dictionary.categories?.[item.category] || item.category)
-    const description = escapeMarkup(item.description)
-    const addLabel = escapeMarkup(interpolate(dictionary.ui?.['Add {name} to cart'] || 'Add {name} to cart', { name: item.name }))
-    const image = item.image
-      ? `<img class="dish-photo" src="${escapeMarkup(item.image)}" alt="${name}" width="800" height="600" loading="lazy">`
-      : `<div class="photo-placeholder" aria-hidden="true">${iconMarkup('bag')}</div>`
-    return `<article class="menu-card" data-id="${id}" data-category="${category}" data-price="${item.priceCents}">
+function menuCardMarkup(item, category, ui) {
+  const id = escapeMarkup(item.id)
+  const name = escapeMarkup(item.name)
+  const priceAttribute = item.pricePending ? 'data-price-pending' : `data-price="${item.priceCents}"`
+  const includedLabel = ui['Includes {items}'] || 'Includes {items}'
+  const included = item.included
+    ? `<p class="card-included">${escapeMarkup(interpolate(includedLabel, { items: item.included }))}</p>`
+    : ''
+  const addLabel = escapeMarkup(interpolate(ui['Add {name} to cart'] || 'Add {name} to cart', { name: item.name }))
+  const price = item.pricePending
+    ? `<span class="price-pending">${escapeMarkup(ui['Price to be confirmed'] || 'Price to be confirmed')}</span>`
+    : `<span class="price">${MENU_USD.format(item.priceCents / 100)}</span>
+      <button type="button" class="add-button" data-add="${id}" aria-label="${addLabel}">${iconMarkup('plus')}</button>`
+  const image = item.image
+    ? `<img class="dish-photo" src="${escapeMarkup(item.image)}" alt="${name}" width="760" height="484" loading="lazy" decoding="async">`
+    : `<div class="photo-placeholder" aria-hidden="true">${iconMarkup('bag')}</div>`
+  return `<article class="menu-card" data-id="${id}" data-category="${escapeMarkup(category)}" ${priceAttribute}>
       ${image}
       <div class="card-body">
-        <p class="card-category">${categoryLabel}</p>
-        <h3>${name}</h3>
-        <p class="card-description">${description}</p>
-        <div class="card-bottom">
-          <span class="price">${MENU_USD.format(item.priceCents / 100)}</span>
-          <button type="button" class="add-button" data-add="${id}" aria-label="${addLabel}">${iconMarkup('plus')}</button>
-        </div>
+        <h4 class="dish-name">${name}</h4>
+        <p class="card-description">${escapeMarkup(item.description)}</p>
+        ${included}
+        <div class="card-bottom">${price}</div>
       </div>
     </article>`
+}
+
+function menuMarkup(items, dictionary) {
+  const ui = dictionary.ui || {}
+  if (!items.length) {
+    return `<p class="menu-notice">${escapeMarkup(ui['The menu will be updated soon.'] || 'The menu will be updated soon.')}</p>`
+  }
+  return menuGroups(items).map(([category, dishes], index) => {
+    const headingId = 'menu-category-' + (index + 1)
+    const label = escapeMarkup(dictionary.categories?.[category] || category)
+    return `<section class="menu-group" data-category="${escapeMarkup(category)}" aria-labelledby="${headingId}">
+      <h3 class="menu-group-title" id="${headingId}">${label}</h3>
+      <div class="menu-grid">${dishes.map((item) => menuCardMarkup(item, category, ui)).join('\n')}</div>
+    </section>`
   }).join('\n')
 }
 
@@ -1140,9 +1191,6 @@ function storefrontMarkup(template, settings, dictionary) {
     )
     .replace(/<p\b[^>]*\bid="pause-notice"[^>]*>/, (tag) =>
       settings.ordersPaused ? tag.replace(/\shidden(?=\s|>)/, '') : tag,
-    )
-    .replace(/<p\b[^>]*\bid="sample-label"[^>]*>/, (tag) =>
-      settings.city && !settings.previewOrders ? tag.replace(/>$/, ' hidden>') : tag,
     )
     .replace(/<!-- store-(hero|story)-(title|accent|description) -->[\s\S]*?<!-- \/store-\1-\2 -->/g, (_, section, part) => {
       const field = section + part[0].toUpperCase() + part.slice(1)
@@ -1185,7 +1233,7 @@ function localizeMarkup(template, language, dictionary, family) {
       return locale === language ? cleaned.replace(/>$/, ' aria-current="page">') : cleaned
     })
     .replace(/<a\b[^>]*\bdata-catering-link\b[^>]*>/g, (tag) =>
-      tag.replace(/href="[^"]*"/, () => `href="${localePath(language, 'catering')}"`),
+      tag.replace(/href="[^"?#]*([?#][^"]*)?"/, (_, suffix = '') => `href="${localePath(language, 'catering')}${suffix}"`),
     )
     .replace(/<a\b[^>]*\bdata-home-link\b[^>]*>/g, (tag) =>
       tag.replace(/href="[^"?#]*([?#][^"]*)?"/, (_, suffix = '') => `href="${localePath(language)}${suffix}"`),
@@ -1238,6 +1286,10 @@ function seoHtml(template, settings, items, canonical, origin, language, diction
     .replace('<!-- store-canonical -->', () => `${canonicalMarkup}\n${shareMarkup}`)
     .replace('<!-- store-schema -->', () => canonical ? kitchenSchema(settings, items, canonical, language, dictionary, family) : '')
     .replace(/<!-- store-menu-start -->[\s\S]*?<!-- store-menu-end -->/, () => menuMarkup(items, dictionary))
+    .replace(/<!-- family-pack-(5|10|20) -->[\s\S]*?<!-- \/family-pack-\1 -->/g, (markup, size) => {
+      const included = settings.familyPacks?.find(pack => pack.size === Number(size))?.included
+      return included ? escapeMarkup(included) : markup
+    })
 }
 
 function plain(body, contentType = 'text/plain; charset=utf-8', status = 200) {

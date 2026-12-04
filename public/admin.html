@@ -118,9 +118,51 @@
 
       <div class="page" id="view-menu" hidden>
         <header class="page-header">
-          <div><h1 tabindex="-1">Menu</h1><p>Manage dishes, prices and availability.</p></div>
+          <div><h1 tabindex="-1">Menu</h1><p>Manage dishes, prices, availability and family pack contents.</p></div>
           <button type="button" id="add-item" class="button primary"><svg><use href="#icon-plus"/></svg>Add dish</button>
         </header>
+        <details class="panel family-pack-panel">
+          <summary>Family packs</summary>
+          <form id="family-pack-form" class="family-pack-form">
+            <div class="family-pack-grid">
+              <fieldset>
+                <legend>Pack for 5</legend>
+                <label>What’s included<textarea name="pack5en" rows="4" maxlength="700"></textarea></label>
+                <details class="translation-details">
+                  <summary>Translations</summary>
+                  <div class="pack-languages">
+                    <label>Հայերեն <span lang="en">(Armenian)</span><textarea name="pack5hy" lang="hy" rows="3" maxlength="700"></textarea></label>
+                    <label>Русский <span lang="en">(Russian)</span><textarea name="pack5ru" lang="ru" rows="3" maxlength="700"></textarea></label>
+                  </div>
+                </details>
+              </fieldset>
+              <fieldset>
+                <legend>Pack for 10</legend>
+                <label>What’s included<textarea name="pack10en" rows="4" maxlength="700"></textarea></label>
+                <details class="translation-details">
+                  <summary>Translations</summary>
+                  <div class="pack-languages">
+                    <label>Հայերեն <span lang="en">(Armenian)</span><textarea name="pack10hy" lang="hy" rows="3" maxlength="700"></textarea></label>
+                    <label>Русский <span lang="en">(Russian)</span><textarea name="pack10ru" lang="ru" rows="3" maxlength="700"></textarea></label>
+                  </div>
+                </details>
+              </fieldset>
+              <fieldset>
+                <legend>Pack for 20</legend>
+                <label>What’s included<textarea name="pack20en" rows="4" maxlength="700"></textarea></label>
+                <details class="translation-details">
+                  <summary>Translations</summary>
+                  <div class="pack-languages">
+                    <label>Հայերեն <span lang="en">(Armenian)</span><textarea name="pack20hy" lang="hy" rows="3" maxlength="700"></textarea></label>
+                    <label>Русский <span lang="en">(Russian)</span><textarea name="pack20ru" lang="ru" rows="3" maxlength="700"></textarea></label>
+                  </div>
+                </details>
+              </fieldset>
+            </div>
+            <p id="family-pack-status" class="notice" role="status" hidden></p>
+            <div><button type="submit" class="button primary">Save family packs</button></div>
+          </form>
+        </details>
         <div class="toolbar menu-toolbar">
           <label class="search"><svg aria-hidden="true"><use href="#icon-search"/></svg><input type="search" id="dish-query" aria-label="Search dishes" placeholder="Search dishes"></label>
           <select id="dish-category" aria-label="Filter by category"><option value="">All categories</option></select>
@@ -268,13 +310,15 @@
         <label class="full">Dish name<input required name="name" maxlength="100"></label>
         <label>Category<input required name="category" maxlength="45" list="categories"></label>
         <datalist id="categories"></datalist>
-        <label>Price in USD<input required name="price" inputmode="decimal" type="number" min="0" max="10000" step="0.01" placeholder="15.00"></label>
+        <label>Price in USD<input name="price" inputmode="decimal" type="number" min="0" max="10000" step="0.01" placeholder="15.00"><span class="field-help">Leave blank to mark the price as pending.</span></label>
         <label class="full">Description<textarea name="description" rows="3" maxlength="500"></textarea></label>
+        <label class="full">What’s included<textarea name="included" rows="3" maxlength="700"></textarea></label>
         <details class="translation-details full">
           <summary>Հայերեն <span lang="en">Armenian</span></summary>
           <div class="fields">
             <label class="full">Dish name<input name="hyName" lang="hy" maxlength="100"></label>
             <label class="full">Description<textarea name="hyDescription" lang="hy" maxlength="500" rows="2"></textarea></label>
+            <label class="full">What’s included<textarea name="hyIncluded" lang="hy" maxlength="700" rows="2"></textarea></label>
             <p class="field-help full">Leave a field blank to use the default text.</p>
           </div>
         </details>
@@ -283,6 +327,7 @@
           <div class="fields">
             <label class="full">Dish name<input name="ruName" lang="ru" maxlength="100"></label>
             <label class="full">Description<textarea name="ruDescription" lang="ru" maxlength="500" rows="2"></textarea></label>
+            <label class="full">What’s included<textarea name="ruIncluded" lang="ru" maxlength="700" rows="2"></textarea></label>
             <p class="field-help full">Leave a field blank to use the default text.</p>
           </div>
         </details>

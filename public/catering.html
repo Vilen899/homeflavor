@@ -36,6 +36,7 @@
       <nav class="header-nav" aria-label="Main navigation" data-i18n-label="Main navigation">
         <a href="/#menu" data-home-link data-i18n="Menu">Menu</a>
         <a href="/catering" data-catering-link aria-current="page" data-i18n="Catering">Catering</a>
+        <a href="#family-orders" data-i18n="Family orders">Family orders</a>
         <a href="#planning" data-i18n="How it works">How it works</a>
       </nav>
       <div class="header-actions">
@@ -72,6 +73,32 @@
       </div>
     </section>
 
+    <section class="family-orders" id="family-orders" aria-labelledby="family-orders-title">
+      <div class="wrap">
+        <div class="family-orders-intro">
+          <h2 id="family-orders-title" data-i18n="Family orders">Family orders</h2>
+          <p data-i18n="Choose a size for your table. We’ll confirm the dishes, price, and delivery details with you.">Choose a size for your table. We’ll confirm the dishes, price, and delivery details with you.</p>
+        </div>
+        <ul class="family-packs">
+          <li class="family-pack">
+            <h3 id="family-pack-5"><span class="family-pack-count">5</span> <span data-i18n="people">people</span></h3>
+            <p data-family-pack-included="5"><!-- family-pack-5 --><span data-i18n="Tell us which dishes you’d like in this pack.">Tell us which dishes you’d like in this pack.</span><!-- /family-pack-5 --></p>
+            <a class="button button-outline" href="#request" data-family-pack="5" aria-describedby="family-pack-5" data-i18n="Request this pack">Request this pack</a>
+          </li>
+          <li class="family-pack">
+            <h3 id="family-pack-10"><span class="family-pack-count">10</span> <span data-i18n="people">people</span></h3>
+            <p data-family-pack-included="10"><!-- family-pack-10 --><span data-i18n="Tell us which dishes you’d like in this pack.">Tell us which dishes you’d like in this pack.</span><!-- /family-pack-10 --></p>
+            <a class="button button-outline" href="#request" data-family-pack="10" aria-describedby="family-pack-10" data-i18n="Request this pack">Request this pack</a>
+          </li>
+          <li class="family-pack">
+            <h3 id="family-pack-20"><span class="family-pack-count">20</span> <span data-i18n="people">people</span></h3>
+            <p data-family-pack-included="20"><!-- family-pack-20 --><span data-i18n="Tell us which dishes you’d like in this pack.">Tell us which dishes you’d like in this pack.</span><!-- /family-pack-20 --></p>
+            <a class="button button-outline" href="#request" data-family-pack="20" aria-describedby="family-pack-20" data-i18n="Request this pack">Request this pack</a>
+          </li>
+        </ul>
+      </div>
+    </section>
+
     <section class="catering-planning wrap" id="planning" aria-labelledby="planning-title">
       <div class="catering-planning-intro">
         <p class="eyebrow section-kicker" data-i18n="How it works">How it works</p>
@@ -93,7 +120,7 @@
       <div class="wrap catering-booking-inner">
         <aside class="catering-booking-copy">
           <p class="eyebrow section-kicker" data-i18n="Catering request">Catering request</p>
-          <h2 id="request-title" data-i18n="Tell us about your event">Tell us about your event</h2>
+          <h2 id="request-title" tabindex="-1" data-i18n="Tell us about your event">Tell us about your event</h2>
           <p data-i18n="Have a menu in mind? Include your favorites and any dietary questions in the notes.">Have a menu in mind? Include your favorites and any dietary questions in the notes.</p>
           <p class="catering-location" id="catering-location" hidden><svg class="icon" aria-hidden="true"><use href="#catering-place"></use></svg><span></span></p>
         </aside>
@@ -104,6 +131,10 @@
           <form id="catering-form">
             <fieldset id="catering-fields" disabled>
               <legend class="visually-hidden" data-i18n="Event details">Event details</legend>
+              <div class="catering-pack-selection" id="catering-pack-selection" hidden>
+                <span id="catering-pack-summary" role="status"></span>
+                <button class="catering-text-button" id="catering-pack-clear" type="button" data-i18n="Clear selection">Clear selection</button>
+              </div>
               <div class="catering-form-grid">
                 <label class="catering-field" for="catering-name">
                   <span data-i18n="Your name">Your name</span>
@@ -195,6 +226,7 @@
       </a>
       <nav class="footer-links" aria-label="Footer navigation" data-i18n-label="Footer navigation">
         <a href="/#menu" data-home-link data-i18n="Menu">Menu</a>
+        <a href="#family-orders" data-i18n="Family orders">Family orders</a>
         <a href="#request" data-i18n="Request a catering quote">Request a catering quote</a>
       </nav>
     </div>

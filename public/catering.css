@@ -63,6 +63,77 @@ html[lang="hy"] .catering-intro h1 {
   text-align: right;
 }
 
+.family-orders {
+  padding-block: clamp(2.75rem, 6vw, 5rem);
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+}
+
+.family-orders-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: .75rem 2rem;
+  margin-bottom: clamp(1.2rem, 3vw, 2rem);
+}
+
+.family-orders-intro h2,
+.family-orders-intro p {
+  margin: 0;
+}
+
+.family-orders-intro p {
+  max-width: 44ch;
+  color: var(--muted);
+}
+
+.family-packs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(.7rem, 2vw, 1.5rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.family-pack {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--field-border);
+  border-top: 3px solid var(--champagne);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 7px 20px #30232c09;
+}
+
+.family-pack h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .45rem;
+  font-size: clamp(1.6rem, 2.5vw, 2.15rem);
+  line-height: 1;
+  color: var(--wine);
+}
+
+.family-pack-count {
+  font-size: 1.65em;
+}
+
+.family-pack p {
+  margin: 1rem 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.family-pack a {
+  justify-self: start;
+}
+
 .catering-planning,
 .catering-questions {
   display: grid;
@@ -163,6 +234,26 @@ html[lang="hy"] .catering-page h2 {
 
 .catering-card fieldset:disabled {
   opacity: .66;
+}
+
+.catering-pack-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .3rem .75rem;
+  margin-bottom: 1rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: .92rem;
+  font-weight: 600;
+}
+
+.catering-pack-selection button {
+  min-height: 32px;
+  padding-inline: 0;
 }
 
 .catering-form-grid,
@@ -371,6 +462,12 @@ html[lang="hy"] .catering-page h2 {
 
   .catering-booking-inner,
   .catering-questions {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .family-packs {
     grid-template-columns: 1fr;
   }
 }

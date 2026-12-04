@@ -138,6 +138,14 @@ td:last-child, th:last-child { text-align: right; }
 .dish-body > p { color: var(--muted); font-size: .875rem; margin: .35rem 0 .8rem; overflow-wrap: anywhere; }
 .dish-footer { align-items: center; }
 .dish-badges { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.family-pack-panel > summary { padding: .85rem 1.2rem; font: 400 1.5rem/1.2 var(--serif); cursor: pointer; }
+.family-pack-panel[open] > summary { border-bottom: 1px solid var(--line); }
+.family-pack-form { display: grid; gap: .85rem; padding: 1rem 1.2rem 1.2rem; }
+.family-pack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; gap: .8rem; }
+.family-pack-grid fieldset { min-width: 0; margin: 0; padding: .65rem .8rem .8rem; border: 1px solid var(--line); border-radius: .45rem; }
+.family-pack-grid legend { padding: 0 .22rem; font: 400 1.32rem/1.2 var(--serif); }
+.family-pack-grid .translation-details { margin-top: .6rem; }
+.pack-languages { display: grid; gap: .55rem; margin-top: .65rem; }
 
 .settings-form { display: grid; gap: 1rem; max-width: 55rem; }
 .editor-form { display: grid; gap: 1.1rem; }

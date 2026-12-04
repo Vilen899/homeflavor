@@ -41,6 +41,7 @@
       </a>
       <nav class="header-nav" aria-label="Main navigation" data-i18n-label="Main navigation">
         <a href="#menu" data-i18n="Menu">Menu</a>
+        <a href="/catering#family-orders" data-catering-link data-i18n="Family orders">Family orders</a>
         <a href="/catering" data-catering-link data-i18n="Catering">Catering</a>
         <a href="#how-to-order" data-i18n="Delivery">Delivery</a>
       </nav>
@@ -93,18 +94,12 @@
           <div class="menu-intro-copy">
             <p class="section-description" data-i18n="Home-cooked Armenian favorites for lunch and dinner, delivered by arrangement.">Home-cooked Armenian favorites for lunch and dinner, delivered by arrangement.</p>
             <p class="delivery-area" id="menu-delivery-area" hidden><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><span></span></p>
-            <p class="sample-label" id="sample-label" data-i18n="Sample menu with illustrative photos">Sample menu with illustrative photos</p>
+            <p class="photo-note" data-i18n="Photos are illustrative">Photos are illustrative</p>
           </div>
         </div>
         <p class="pause-notice" id="pause-notice" role="status" hidden data-i18n="The kitchen is taking a break from orders. You can still browse the menu.">The kitchen is taking a break from orders. You can still browse the menu.</p>
         <div class="menu-tools" id="menu-tools" hidden>
-          <div class="filters" id="menu-filters" role="group" aria-label="Filter menu" data-i18n-label="Filter menu">
-            <button class="filter" type="button" aria-pressed="true" data-category="">All dishes</button>
-            <button class="filter" type="button" aria-pressed="false" data-category="Mains">Mains</button>
-            <button class="filter" type="button" aria-pressed="false" data-category="Bakery">Bakery</button>
-            <button class="filter" type="button" aria-pressed="false" data-category="Desserts">Desserts</button>
-            <button class="filter" type="button" aria-pressed="false" data-category="Sides">Sides</button>
-          </div>
+          <div class="filters" id="menu-filters" role="group" aria-label="Filter menu" data-i18n-label="Filter menu"></div>
           <label class="menu-search">
             <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
             <span class="visually-hidden" data-i18n="Search dishes">Search dishes</span>
@@ -117,32 +112,9 @@
           <p role="status" data-i18n="No dishes match your search.">No dishes match your search.</p>
           <button class="button button-outline" id="clear-menu-filters" type="button" data-i18n="Show all dishes">Show all dishes</button>
         </div>
-        <div class="menu-grid" id="menu-grid">
+        <div class="menu-catalog" id="menu-grid">
           <!-- store-menu-start -->
-          <article class="menu-card" data-id="khorovats" data-category="Mains" data-price="2400">
-            <img class="dish-photo" src="/assets/khorovats.webp" loading="lazy" alt="Grilled beef khorovats with herbs and sliced onion" width="800" height="600">
-            <div class="card-body"><p class="card-category">Mains</p><h3>Armenian Beef Khorovats</h3><p class="card-description">Marinated, char-grilled beef with lavash and herb-tossed onions.</p><div class="card-bottom"><span class="price">$24</span><button type="button" class="add-button" data-add="khorovats" aria-label="Add Armenian Beef Khorovats to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
-          </article>
-          <article class="menu-card" data-id="tolma" data-category="Mains" data-price="1800">
-            <img class="dish-photo" src="/assets/tolma.webp" loading="lazy" alt="Rolled grape leaf tolma with fresh herbs" width="800" height="600">
-            <div class="card-body"><p class="card-category">Mains</p><h3>Grape Leaf Tolma</h3><p class="card-description">Tender grape leaves rolled around seasoned beef, rice, and herbs.</p><div class="card-bottom"><span class="price">$18</span><button type="button" class="add-button" data-add="tolma" aria-label="Add Grape Leaf Tolma to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
-          </article>
-          <article class="menu-card" data-id="lahmajun" data-category="Bakery" data-price="1200">
-            <img class="dish-photo" src="/assets/lahmajun.webp" loading="lazy" alt="Thin baked lahmajun with a spiced topping and lemon" width="800" height="600">
-            <div class="card-body"><p class="card-category">Bakery</p><h3>Lahmajun</h3><p class="card-description">Crisp, thin flatbread topped with spiced beef, peppers, and parsley.</p><div class="card-bottom"><span class="price">$12</span><button type="button" class="add-button" data-add="lahmajun" aria-label="Add Lahmajun to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
-          </article>
-          <article class="menu-card" data-id="jingyalov" data-category="Bakery" data-price="1100">
-            <img class="dish-photo" src="/assets/jingyalov.webp" loading="lazy" alt="Armenian jingyalov hats flatbread with a fresh herb filling" width="800" height="600">
-            <div class="card-body"><p class="card-category">Bakery</p><h3>Jingyalov Hats</h3><p class="card-description">Griddled flatbread filled with a fragrant mix of fresh greens and herbs.</p><div class="card-bottom"><span class="price">$11</span><button type="button" class="add-button" data-add="jingyalov" aria-label="Add Jingyalov Hats to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
-          </article>
-          <article class="menu-card" data-id="gata" data-category="Desserts" data-price="1000">
-            <img class="dish-photo" src="/assets/gata.webp" loading="lazy" alt="Sliced Armenian gata pastry with golden crust" width="800" height="600">
-            <div class="card-body"><p class="card-category">Desserts</p><h3>Armenian Gata</h3><p class="card-description">Golden, buttery pastry with a sweet crumb filling, made for a cup of coffee.</p><div class="card-bottom"><span class="price">$10</span><button type="button" class="add-button" data-add="gata" aria-label="Add Armenian Gata to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
-          </article>
-          <article class="menu-card" data-id="salad" data-category="Sides" data-price="900">
-            <img class="dish-photo" src="/assets/salad.webp" loading="lazy" alt="A salad of pomegranate, fresh herbs, and vegetables" width="800" height="600">
-            <div class="card-body"><p class="card-category">Sides</p><h3>Pomegranate &amp; Herb Salad</h3><p class="card-description">Fresh greens and herbs with bright pomegranate and a lemon dressing.</p><div class="card-bottom"><span class="price">$9</span><button type="button" class="add-button" data-add="salad" aria-label="Add Pomegranate &amp; Herb Salad to cart"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg></button></div></div>
-          </article>
+          <p class="menu-notice" data-i18n="The menu will be updated soon.">The menu will be updated soon.</p>
           <!-- store-menu-end -->
         </div>
       </div>
@@ -154,7 +126,10 @@
           <p class="eyebrow section-kicker" data-i18n="Catering">Catering</p>
           <h2 id="catering-title"><span data-i18n="A table">A table</span> <em data-i18n="for a crowd.">for a crowd.</em></h2>
           <p data-i18n="Planning a party or family gathering? Tell us the date, guest count, and delivery ZIP code for a catering quote.">Planning a party or family gathering? Tell us the date, guest count, and delivery ZIP code for a catering quote.</p>
-          <a class="button button-wine" href="/catering" data-catering-link data-i18n="Explore catering">Explore catering</a>
+          <div class="catering-actions">
+            <a class="button button-wine" href="/catering" data-catering-link data-i18n="Explore catering">Explore catering</a>
+            <a class="family-link" href="/catering#family-orders" data-catering-link data-i18n="Explore family orders">Explore family orders</a>
+          </div>
         </div>
         <img class="catering-photo" src="/assets/catering-table.webp" alt="Armenian dishes laid out on a table for a gathering" data-i18n-alt="Armenian dishes laid out on a table for a gathering" width="1440" height="960" loading="lazy">
       </div>
@@ -215,6 +190,7 @@
       <div class="footer-delivery-area" id="footer-delivery-area" hidden></div>
       <nav class="footer-links" aria-label="Footer navigation" data-i18n-label="Footer navigation">
         <a href="#menu" data-i18n="Menu">Menu</a>
+        <a href="/catering#family-orders" data-catering-link data-i18n="Family orders">Family orders</a>
         <a href="/catering" data-catering-link data-i18n="Catering">Catering</a>
         <a href="#how-to-order" data-i18n="Delivery">Delivery</a>
         <a id="footer-email" hidden data-i18n="Email">Email</a>

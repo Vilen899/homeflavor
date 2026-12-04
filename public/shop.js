@@ -23,6 +23,7 @@ const maxDistinctItems = 30;
 const defaultDeliveryCities = ["Sunland", "Sylmar", "Shadow Hills", "Tujunga", "Burbank", "Glendale"];
 const defaultLocalMinimumCents = 5000;
 const defaultOtherMinimumCents = 10000;
+const menuCategoryOrder = ["Mains", "Bakery & Desserts", "Breads", "Sides"];
 
 const cartTrigger = select("#open-cart");
 const drawer = select("#cart-drawer");
@@ -45,10 +46,11 @@ const mobileCartTrigger = select("#open-mobile-cart");
 
 const initialItems = selectAll(".menu-card", menuGrid).map((card) => ({
   id: card.dataset.id,
-  name: select("h3", card).textContent,
+  name: select(".dish-name", card).textContent,
   description: select(".card-description", card).textContent,
   category: card.dataset.category,
   priceCents: Number(card.dataset.price),
+  pricePending: card.hasAttribute("data-price-pending"),
   image: select("img", card)?.getAttribute("src") || "",
   available: true,
 }));
@@ -102,7 +104,7 @@ function renderDeliveryPolicy() {
 }
 
 function subtotalCents() {
-  return [...cart].reduce((total, [id, quantity]) => total + (currentItems.get(id)?.priceCents || 0) * quantity, 0);
+  return [...cart].reduce((total, [id, quantity]) => total + (orderableItem(id)?.priceCents ?? 0) * quantity, 0);
 }
 
 function updateDeliveryEstimate(total = subtotalCents()) {
@@ -142,7 +144,8 @@ async function loadLocale() {
   select("#current-language").textContent = locale === "hy" ? "ՀԱՅ" : locale.toUpperCase();
   select(".site-header .brand").href = locale === "en" ? "/" : "/" + locale;
   for (const link of selectAll("[data-catering-link]")) {
-    link.href = locale === "en" ? "/catering" : "/" + locale + "/catering";
+    const cateringPath = locale === "en" ? "/catering" : "/" + locale + "/catering";
+    link.href = cateringPath + link.search + link.hash;
   }
   for (const link of selectAll("[data-locale]")) {
     if (link.dataset.locale === locale) link.setAttribute("aria-current", "page");
@@ -200,8 +203,13 @@ function saveCart() {
   }
 }
 
+function orderableItem(id) {
+  const item = currentItems.get(id);
+  return item?.pricePending ? undefined : item;
+}
+
 function changeQuantity(id, quantity) {
-  if (quantity > maxQuantity || !currentItems.has(id)) return;
+  if (quantity > maxQuantity || !orderableItem(id)) return;
   if (quantity > 0) cart.set(id, quantity);
   else cart.delete(id);
   resultReady = false;
@@ -216,17 +224,18 @@ function notify(message) {
   toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2400);
 }
 
-function makeCard(item) {
+function makeCard(item, category) {
   const card = make("article", "menu-card");
   card.dataset.id = item.id;
-  card.dataset.category = item.category;
+  card.dataset.category = category;
 
   const photo = item.image ? make("img", "dish-photo") : make("div", "photo-placeholder");
   if (item.image) {
     photo.src = item.image;
     photo.alt = item.name;
-    photo.width = 800;
-    photo.height = 600;
+    photo.width = 760;
+    photo.height = 484;
+    photo.decoding = "async";
     photo.loading = "lazy";
   } else {
     photo.setAttribute("aria-hidden", "true");
@@ -235,18 +244,22 @@ function makeCard(item) {
 
   const body = make("div", "card-body");
   const bottom = make("div", "card-bottom");
-  const add = make("button", "add-button");
-  add.type = "button";
-  add.dataset.add = item.id;
-  add.setAttribute("aria-label", t("Add {name} to cart", { name: item.name }));
-  add.append(icon("plus"));
-  bottom.append(make("span", "price", price(item.priceCents)), add);
   body.append(
-    make("p", "card-category", categoryName(item.category)),
-    make("h3", "", item.name),
+    make("h4", "dish-name", item.name),
     make("p", "card-description", item.description),
-    bottom,
   );
+  if (item.included) body.append(make("p", "card-included", t("Includes {items}", { items: item.included })));
+  if (item.pricePending) {
+    bottom.append(make("span", "price-pending", t("Price to be confirmed")));
+  } else {
+    const add = make("button", "add-button");
+    add.type = "button";
+    add.dataset.add = item.id;
+    add.setAttribute("aria-label", t("Add {name} to cart", { name: item.name }));
+    add.append(icon("plus"));
+    bottom.append(make("span", "price", price(item.priceCents)), add);
+  }
+  body.append(bottom);
   card.append(photo, body);
   return card;
 }
@@ -262,18 +275,30 @@ function displayCategory(category) {
   for (const button of selectAll("[data-category]", menuFilters)) {
     button.setAttribute("aria-pressed", String(button.dataset.category === category));
   }
-  for (const card of selectAll(".menu-card", menuGrid)) {
-    const dish = currentItems.get(card.dataset.id);
-    const matchesCategory = !category || card.dataset.category === category;
-    const searchable = searchKey([dish.name, dish.description, dish.category, categoryName(dish.category)].join(" "));
-    card.hidden = !matchesCategory || !terms.every((term) => searchable.includes(term));
-    if (!card.hidden) visibleDishes++;
+  for (const group of selectAll(".menu-group", menuGrid)) {
+    const groupCategory = group.dataset.category;
+    const matchesCategory = !category || groupCategory === category;
+    let visibleInGroup = 0;
+    for (const card of selectAll(".menu-card", group)) {
+      const dish = currentItems.get(card.dataset.id);
+      const searchable = searchKey([dish.name, dish.description, dish.included, groupCategory, categoryName(groupCategory)].join(" "));
+      card.hidden = !matchesCategory || !terms.every((term) => searchable.includes(term));
+      if (!card.hidden) visibleInGroup++;
+    }
+    group.hidden = !visibleInGroup;
+    visibleDishes += visibleInGroup;
   }
   select("#empty-menu").hidden = visibleDishes > 0 || !currentItems.size;
 }
 
 function renderMenu(items) {
-  const categories = [...new Set(items.map((item) => item.category).filter(Boolean))];
+  const byCategory = new Map(menuCategoryOrder.map((category) => [category, []]));
+  for (const item of items) {
+    const category = ["Bakery", "Desserts"].includes(item.category) ? "Bakery & Desserts" : item.category;
+    if (!byCategory.has(category)) byCategory.set(category, []);
+    byCategory.get(category).push(item);
+  }
+  const categories = [...byCategory].filter(([, dishes]) => dishes.length).map(([category]) => category);
   const category = categories.includes(activeCategory) ? activeCategory : "";
   menuFilters.replaceChildren(...["", ...categories].map((name) => {
     const button = make("button", "filter", name ? categoryName(name) : t("All dishes"));
@@ -282,7 +307,17 @@ function renderMenu(items) {
     return button;
   }));
   menuTools.hidden = !items.length;
-  menuGrid.replaceChildren(...items.map(makeCard));
+  menuGrid.replaceChildren(...categories.map((category, index) => {
+    const group = make("section", "menu-group");
+    const heading = make("h3", "menu-group-title", categoryName(category));
+    heading.id = "menu-category-" + (index + 1);
+    group.setAttribute("aria-labelledby", heading.id);
+    group.dataset.category = category;
+    const grid = make("div", "menu-grid");
+    grid.append(...byCategory.get(category).map((item) => makeCard(item, category)));
+    group.append(heading, grid);
+    return group;
+  }));
   displayCategory(category);
 }
 
@@ -316,7 +351,6 @@ function applySettings() {
   }
   select(".site-header .brand").setAttribute("aria-label", t("{brand} home", { brand }));
   select("#footer-tagline").textContent = settings.tagline || t("Armenian food, made at home.");
-  select("#sample-label").hidden = Boolean(settings.city && !settings.previewOrders);
   select("#pause-notice").hidden = !settings.ordersPaused;
   for (const node of selectAll("[data-setting]")) {
     const value = settings[node.dataset.setting];
@@ -401,7 +435,7 @@ async function loadStore() {
     storeStatus = "ready";
     const items = response.items.filter((item) => item.available);
     currentItems = new Map(items.map((item) => [item.id, item]));
-    cart = new Map([...cart].filter(([id]) => currentItems.has(id)));
+    cart = new Map([...cart].filter(([id]) => orderableItem(id)));
     saveCart();
     applySettings();
     renderDeliveryPolicy();
@@ -485,7 +519,7 @@ function showCardQuantities() {
 }
 
 function renderCart() {
-  const entries = [...cart].filter(([id]) => currentItems.has(id));
+  const entries = [...cart].filter(([id]) => orderableItem(id));
   const count = entries.reduce((number, [, quantity]) => number + quantity, 0);
   const total = subtotalCents();
   select("#cart-count").textContent = count;
@@ -601,7 +635,7 @@ select("#clear-menu-filters").addEventListener("click", () => {
 menuGrid.addEventListener("click", (event) => {
   const button = event.target.closest("[data-add]");
   if (!button) return;
-  const item = currentItems.get(button.dataset.add);
+  const item = orderableItem(button.dataset.add);
   if (!item) return;
   const quantity = cart.get(item.id) || 0;
   if (!quantity && cart.size >= maxDistinctItems) {
@@ -725,6 +759,9 @@ checkoutForm.addEventListener("submit", async (event) => {
       serverDeliveryMinimum = { city: cityKey(deliveryCity), cents: error.minimumCents };
       setCheckoutError(t("Below the delivery minimum for this city."));
       if (!updateDeliveryEstimate()) await loadStore();
+    } else if (error.code === "menu_price_pending") {
+      await loadStore();
+      setCheckoutError(t("The menu changed. Go back to review your cart."));
     } else {
       setCheckoutError(t(error.message));
     }

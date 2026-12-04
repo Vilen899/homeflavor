@@ -11,8 +11,12 @@ const channelLabels = { email: 'Email', whatsapp: 'WhatsApp', instagram: 'Instag
 const orderKindLabels = { delivery: 'Delivery', catering: 'Catering' };
 const deliveryMinimumFields = ['localDeliveryMinimumCents', 'otherDeliveryMinimumCents'];
 const translationLanguages = ['hy', 'ru'];
+const familyPackSizes = [5, 10, 20];
+const familyPackLanguages = ['en', ...translationLanguages];
+const suggestedDishCategories = ['Mains', 'Bakery & Desserts', 'Breads', 'Sides'];
 const views = ['overview', 'orders', 'menu', 'storefront', 'settings'];
 const settingsForm = $('#settings-form');
+const familyPackForm = $('#family-pack-form');
 const storefrontForm = $('#storefront-form');
 const storefrontSections = $$('[data-editor]', storefrontForm).map(section => {
   const key = section.dataset.editor;
@@ -49,6 +53,7 @@ let photoVersion = 0;
 let photoPreparing = false;
 let savedStorefront = {};
 let savedSettings = {};
+let savedFamilyPackContents = {};
 let storefrontLanguage = 'en';
 let storefrontDraft = {};
 let storefrontDictionary = {};
@@ -140,6 +145,7 @@ function showDashboard(data) {
   $('#workspace').hidden = false;
   feedback('');
   renderSettings();
+  renderFamilyPacks();
   renderStorefront();
   loadStorefrontDictionary();
   renderDashboard();
@@ -491,15 +497,14 @@ function updateCategories() {
   const categories = sortedCategories();
   select.replaceChildren(new Option('All categories', ''), ...categories.map(name => new Option(name, name)));
   if (categories.includes(selected)) select.value = selected;
-  const suggestions = [...new Set([...categories, 'Mains', 'Bakery', 'Desserts', 'Sides'])];
-  $('#categories').replaceChildren(...suggestions.map(name => new Option(name, name)));
+  $('#categories').replaceChildren(...suggestedDishCategories.map(name => new Option(name, name)));
 }
 
 function renderDishes() {
   const query = $('#dish-query').value.trim().toLowerCase();
   const category = $('#dish-category').value;
   const items = state.items.filter(item => (!category || item.category === category) &&
-    [item.name, item.description, item.category].some(value => String(value || '').toLowerCase().includes(query)));
+    [item.name, item.description, item.included, item.category].some(value => String(value || '').toLowerCase().includes(query)));
   if (!items.length) {
     $('#dish-list').innerHTML = '<p class="empty">' +
       (state.items.length ? 'No dishes match these filters.' : 'Add your first dish to start building the menu.') + '</p>';
@@ -509,10 +514,12 @@ function renderDishes() {
     const image = photoSource(item.image);
     const placeholder = '<div class="photo-placeholder"' + (image ? ' hidden' : '') + '>' + icon('photo') + '</div>';
     const photo = image ? '<img src="' + text(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '';
+    const price = item.pricePending ? '<span class="pill test">Price pending</span>' : '<strong>' + formatMoney(item.priceCents) + '</strong>';
+    const availability = item.pricePending ? 'Visible' : 'Available';
     return '<article class="dish">' + photo + placeholder + '<div class="dish-body"><div class="dish-head"><h2>' +
-      text(item.name) + '</h2><strong>' + formatMoney(item.priceCents) + '</strong></div><p>' + text(item.category) +
+      text(item.name) + '</h2>' + price + '</div><p>' + text(item.category) +
       '</p><div class="dish-footer"><div class="dish-badges">' +
-      (item.available ? '<span class="pill available">Available</span>' : '<span class="pill unavailable">Unavailable</span>') +
+      (item.available ? '<span class="pill available">' + availability + '</span>' : '<span class="pill unavailable">Unavailable</span>') +
       (item.featured ? '<span class="pill">Featured</span>' : '') + '</div><button type="button" class="text-button" data-dish="' +
       text(item.id) + '" aria-label="Edit ' + text(item.name) + '">Edit</button></div></div></article>';
   }).join('');
@@ -553,13 +560,15 @@ function showDish(item) {
   const fields = dishForm.elements;
   fields.name.value = item?.name || '';
   fields.description.value = item?.description || '';
+  fields.included.value = item?.included ?? '';
   for (const language of translationLanguages) {
     fields[language + 'Name'].value = item?.translations?.[language]?.name ?? '';
     fields[language + 'Description'].value = item?.translations?.[language]?.description ?? '';
+    fields[language + 'Included'].value = item?.translations?.[language]?.included ?? '';
   }
   for (const details of $$('details', dishForm)) details.open = false;
   fields.category.value = item?.category || '';
-  fields.price.value = item ? (item.priceCents / 100).toFixed(2) : '';
+  fields.price.value = item && !item.pricePending ? (item.priceCents / 100).toFixed(2) : '';
   fields.image.value = uploadedPhoto ? '' : item?.image || '';
   fields.sortOrder.value = item?.sortOrder ?? 0;
   fields.available.checked = item ? item.available : true;
@@ -652,11 +661,14 @@ dishForm.addEventListener('submit', async event => {
   if (photoPreparing) return;
   notice($('#dish-error'));
   const fields = dishForm.elements;
+  const pricePending = fields.price.value === '';
   const item = {
     name: fields.name.value.trim(),
     description: fields.description.value.trim(),
+    included: fields.included.value.trim(),
     category: fields.category.value.trim(),
-    priceCents: Math.round(Number(fields.price.value) * 100),
+    pricePending,
+    ...(pricePending ? {} : { priceCents: Math.round(fields.price.valueAsNumber * 100) }),
     image: uploadedPhoto || fields.image.value.trim(),
     available: fields.available.checked,
     featured: fields.featured.checked,
@@ -664,6 +676,7 @@ dishForm.addEventListener('submit', async event => {
     translations: Object.fromEntries(translationLanguages.map(language => [language, {
       name: fields[language + 'Name'].value.trim(),
       description: fields[language + 'Description'].value.trim(),
+      included: fields[language + 'Included'].value.trim(),
     }])),
   };
   if (item.image && !photoSource(item.image)) {
@@ -910,6 +923,70 @@ storefrontForm.addEventListener('submit', async event => {
     for (const field of fields) field.disabled = false;
     markBusy(storefrontForm, false);
     updateStorefrontPreview();
+  }
+});
+
+function familyPackField(size, language) {
+  return familyPackForm.elements['pack' + size + language];
+}
+
+function renderFamilyPacks() {
+  const packs = state.settings.familyPacks || [];
+  for (const size of familyPackSizes) {
+    const pack = packs.find(value => value.size === size);
+    for (const language of familyPackLanguages) {
+      const field = familyPackField(size, language);
+      const contents = language === 'en' ? pack?.included : pack?.translations?.[language]?.included;
+      field.value = contents ?? '';
+      savedFamilyPackContents[field.name] = field.value;
+    }
+  }
+  notice($('#family-pack-status'));
+}
+
+function changedFamilyPacks() {
+  const changes = [];
+  for (const size of familyPackSizes) {
+    const pack = { size };
+    for (const language of familyPackLanguages) {
+      const field = familyPackField(size, language);
+      const included = field.value.trim();
+      if (included === savedFamilyPackContents[field.name]) continue;
+      if (language === 'en') {
+        pack.included = included;
+      } else {
+        pack.translations ??= {};
+        pack.translations[language] = { included };
+      }
+    }
+    if (Object.keys(pack).length > 1) changes.push(pack);
+  }
+  return changes;
+}
+
+familyPackForm.addEventListener('input', () => notice($('#family-pack-status')));
+familyPackForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const status = $('#family-pack-status');
+  const familyPacks = changedFamilyPacks();
+  if (!familyPacks.length) {
+    notice(status, 'Family packs are up to date.');
+    return;
+  }
+  markBusy(familyPackForm, true);
+  const fields = $$('textarea', familyPackForm);
+  for (const field of fields) field.disabled = true;
+  try {
+    const { settings } = await api('settings', 'PUT', { familyPacks });
+    if (!state) return;
+    state.settings = settings;
+    renderFamilyPacks();
+    notice(status, 'Family packs saved.');
+  } catch (error) {
+    adminError(error, status);
+  } finally {
+    for (const field of fields) field.disabled = false;
+    markBusy(familyPackForm, false);
   }
 });
 
