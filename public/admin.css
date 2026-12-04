@@ -74,6 +74,7 @@ svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-wi
 .icon-button { display: inline-grid; place-items: center; min-width: 2.5rem; min-height: 2.5rem; border-radius: .45rem; border: 0; background: transparent; color: var(--wine-dark); }
 
 .metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .85rem; }
+.metrics:has(> :nth-child(6)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .metric, .panel, .dish { min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: .72rem; }
 .metric { padding: .95rem; }
 .metric-head { display: flex; align-items: center; justify-content: space-between; gap: .25rem; color: var(--muted); font-size: .875rem; }
@@ -103,6 +104,8 @@ th, td { padding: .85rem 1.2rem; border-bottom: 1px solid var(--line); white-spa
 th { color: var(--muted); font-size: .8125rem; font-weight: 600; }
 tbody tr:last-child td { border-bottom: 0; }
 td.name-cell { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }
+.request-type { display: block; margin-top: .16rem; color: var(--muted); font-size: .8125rem; }
+.amount-label { color: var(--muted); font-size: .8125rem; }
 td:last-child, th:last-child { text-align: right; }
 .pill { display: inline-block; color: #6f3744; background: #f8eaec; border-radius: 1rem; font-size: .8125rem; line-height: 1.35; font-weight: 600; padding: .25rem .55rem; white-space: nowrap; }
 .pill.confirmed, .pill.completed, .pill.available { color: var(--positive); background: var(--positive-bg); }
@@ -139,9 +142,10 @@ td:last-child, th:last-child { text-align: right; }
 
 .settings-form { display: grid; gap: 1rem; max-width: 55rem; }
 .editor-form { display: grid; gap: 1.1rem; }
-.editor-language { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
-.editor-language button { min-height: 2.5rem; border: 1px solid var(--line); border-radius: .45rem; padding: .4rem .8rem; color: var(--wine-dark); background: var(--paper); font-size: .875rem; }
-.editor-language button[aria-pressed="true"] { border-color: var(--wine); color: var(--paper); background: var(--wine); }
+:is(.editor-language, .request-tabs) { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
+.request-tabs { padding: .9rem 1.2rem 0; }
+:is(.editor-language, .request-tabs) button { min-height: 2.5rem; border: 1px solid var(--line); border-radius: .45rem; padding: .4rem .8rem; color: var(--wine-dark); background: var(--paper); font-size: .875rem; }
+:is(.editor-language, .request-tabs) button[aria-pressed="true"] { border-color: var(--wine); color: var(--paper); background: var(--wine); }
 .editor-language .field-help { margin: .25rem .3rem; }
 .editor-grid { display: grid; align-items: start; grid-template-columns: minmax(0,1fr) minmax(0,1.17fr); gap: 1.35rem; padding: 1.2rem; }
 .editor-fields { display: grid; gap: .8rem; min-width: 0; }
@@ -206,12 +210,13 @@ dialog::backdrop { background: #2a172bb2; }
 .order-meta { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .75rem; margin: .7rem 0; overflow-wrap: anywhere; }
 .order-meta dt { font-size: .82rem; color: var(--muted); }
 .order-meta dd { margin: .1rem 0 0; }
-.order-note { padding: .6rem .75rem; background: var(--cream); border-radius: .4rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; }
+.order-note { margin-bottom: .85rem; padding: .6rem .75rem; background: var(--cream); border-radius: .4rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; }
 .order-items { padding: .55rem 0; margin: .75rem 0; border-block: 1px solid var(--line); list-style: none; }
 .order-items li, .order-total { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; padding: .27rem 0; }
 .order-items li span:first-child { overflow-wrap: anywhere; }
 .order-items li span:last-child, .order-total strong { white-space: nowrap; }
 .order-total { margin-bottom: .85rem; }
+.quote-field { margin-top: .85rem; }
 
 @media (max-width: 75rem) {
   .metrics { grid-template-columns: repeat(3, minmax(0,1fr)); }
@@ -237,7 +242,7 @@ dialog::backdrop { background: #2a172bb2; }
   .dashboard { padding: 1.2rem 1rem 2rem; }
 }
 @media (max-width: 33rem) {
-  .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .6rem; }
+  .metrics, .metrics:has(> :nth-child(6)) { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .6rem; }
   .metric { padding: .8rem; }
   .page-header { align-items: start; gap: .65rem; }
   .page-header p { font-size: .92rem; }

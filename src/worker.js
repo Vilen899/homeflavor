@@ -4,24 +4,31 @@ const DEFAULT_SETTINGS = {
   city: '',
   state: '',
   address: '',
+  deliveryArea: '',
   email: '',
   whatsapp: '',
   instagram: '',
   facebook: '',
   domain: '',
   locale: 'en-US',
-  fulfillment: 'Pickup by arrangement',
+  fulfillment: 'Delivery by arrangement',
   announcement: '',
   ordersPaused: false,
   heroTitle: 'From our kitchen',
   heroAccent: 'to your table.',
-  heroDescription: 'Hand-rolled tolma, bread from the oven, and Armenian favorites made for sharing.',
+  heroDescription: 'Homemade Armenian food, delivered. Order everyday favorites or plan a spread for your next gathering.',
   heroImage: '/assets/kitchen-table.webp',
   storyTitle: 'There’s room',
   storyAccent: 'at our table.',
-  storyDescription: 'In an Armenian home, there’s always another plate to set out. That feeling is what inspired Apricot & Lavash, a home kitchen cooking Armenian favorites to order.',
+  storyDescription: 'In an Armenian home, there’s always another plate to set out. Our home kitchen cooks Armenian favorites for everyday delivery and gatherings.',
   storyImage: '/assets/story.webp',
   translations: {},
+}
+
+const LEGACY_SETTINGS = {
+  fulfillment: 'Pickup by arrangement',
+  heroDescription: 'Hand-rolled tolma, bread from the oven, and Armenian favorites made for sharing.',
+  storyDescription: 'In an Armenian home, there’s always another plate to set out. That feeling is what inspired Apricot & Lavash, a home kitchen cooking Armenian favorites to order.',
 }
 
 const STARTER_MENU = [
@@ -175,7 +182,11 @@ async function readSettingsRow(db) {
 }
 
 function decodeSettings(row) {
-  return { ...DEFAULT_SETTINGS, ...JSON.parse(row.data) }
+  const settings = { ...DEFAULT_SETTINGS, ...JSON.parse(row.data) }
+  for (const [key, legacyValue] of Object.entries(LEGACY_SETTINGS)) {
+    if (settings[key] === legacyValue) settings[key] = DEFAULT_SETTINGS[key]
+  }
+  return settings
 }
 
 async function readSettings(db) {
@@ -200,10 +211,11 @@ function storefrontImageUrl(settings, key) {
   return STOREFRONT_IMAGE_PATH + STOREFRONT_IMAGES[key] + (version ? `?v=${version}` : '')
 }
 
-function publicSettings(settings, env) {
-  const { heroImageVersion, storyImageVersion, ...fields } = settings
+function presentedSettings(settings, env, forAdmin = false) {
+  const { heroImageVersion, storyImageVersion, address, ...fields } = settings
   return {
     ...fields,
+    ...(forAdmin ? { address } : {}),
     heroImage: storefrontImageUrl(settings, 'heroImage'),
     storyImage: storefrontImageUrl(settings, 'storyImage'),
     previewOrders: isPreview(env),
@@ -213,7 +225,7 @@ function publicSettings(settings, env) {
 async function readStore(db, env, forAdmin = false) {
   const settings = await readSettings(db)
   const items = await readMenu(db, forAdmin)
-  return { settings: publicSettings(settings, env), items }
+  return { settings: presentedSettings(settings, env, forAdmin), items }
 }
 
 function normalizeLanguage(value) {
@@ -350,14 +362,15 @@ async function validateSettings(data, current) {
     tagline: field('tagline', 'Tagline', 160),
     city: field('city', 'City', 80),
     state: field('state', 'State', 80),
-    address: field('address', 'Pickup address', 200),
+    address: field('address', 'Private address', 200),
+    deliveryArea: field('deliveryArea', 'Delivery area', 220),
     email,
     whatsapp,
     instagram: normalizeInstagram(field('instagram', 'Instagram profile', 150)),
     facebook: normalizeFacebook(field('facebook', 'Facebook page URL', 220)),
     domain: normalizeDomain(field('domain', 'Domain', 220)),
     locale,
-    fulfillment: field('fulfillment', 'Pickup details', 220),
+    fulfillment: field('fulfillment', 'Delivery details', 220),
     announcement: field('announcement', 'Announcement', 220),
     ordersPaused,
     heroTitle: field('heroTitle', 'Hero title', 100) || DEFAULT_SETTINGS.heroTitle,
@@ -442,6 +455,7 @@ function validateItem(data, oldItem) {
 }
 
 function orderRecord(row) {
+  const fulfillment = JSON.parse(row.fulfillment_details || '{}')
   return {
     id: row.id,
     number: row.number,
@@ -454,6 +468,12 @@ function orderRecord(row) {
     totalCents: row.total_cents,
     items: JSON.parse(row.items),
     createdAt: row.created_at,
+    kind: fulfillment.kind || 'delivery',
+    deliveryZip: fulfillment.deliveryZip || '',
+    deliveryDate: fulfillment.deliveryDate || '',
+    guests: fulfillment.guests ?? null,
+    occasion: fulfillment.occasion || '',
+    quoteCents: fulfillment.quoteCents ?? null,
   }
 }
 
@@ -466,23 +486,43 @@ async function digest(value) {
 
 function orderResponse(row, copy = {}) {
   const order = orderRecord(row)
+  const catering = order.kind === 'catering'
   const reference = { brand: row.brand, number: order.number }
+  const greeting = catering
+    ? copy.cateringGreeting || 'Hello {brand}! I’d like a catering estimate for request {number}.'
+    : copy.greeting || 'Hello {brand}! I’d like to request order {number}.'
   const lines = [
-    interpolate(copy.greeting || 'Hello {brand}! I’d like to request order {number}.', reference),
+    interpolate(greeting, reference),
     '',
-    ...order.items.map((item) => `${item.quantity} × ${item.messageName || item.name} — ${USD.format(item.priceCents * item.quantity / 100)}`),
-    '',
-    interpolate(copy.total || 'Total: {total}', { total: USD.format(order.totalCents / 100) }),
   ]
+  if (catering) {
+    lines.push(interpolate(copy.guests || 'Guests: {guests}', order))
+    if (order.occasion) lines.push(interpolate(copy.occasion || 'Occasion: {occasion}', order))
+  } else {
+    lines.push(
+      ...order.items.map((item) => `${item.quantity} × ${item.messageName || item.name} — ${USD.format(item.priceCents * item.quantity / 100)}`),
+      '',
+      interpolate(copy.total || 'Total: {total}', { total: USD.format(order.totalCents / 100) }),
+    )
+  }
+  if (order.deliveryZip) lines.push(interpolate(copy.deliveryZip || 'Delivery ZIP: {zip}', { zip: order.deliveryZip }))
+  if (order.deliveryDate) {
+    const template = catering ? copy.eventDate || 'Event date: {date}' : copy.deliveryDate || 'Requested delivery date: {date}'
+    lines.push(interpolate(template, { date: order.deliveryDate }))
+  }
   if (order.name) lines.push(interpolate(copy.name || 'Name: {name}', order))
   if (order.contact) lines.push(interpolate(copy.contact || 'Contact: {contact}', order))
-  if (order.note) lines.push(interpolate(copy.note || 'Pickup request or note: {note}', order))
+  if (order.note) {
+    const template = catering ? copy.cateringNote || 'Event details: {note}' : copy.deliveryNote || 'Delivery notes: {note}'
+    lines.push(interpolate(template, order))
+  }
   const message = lines.join('\n')
   let url = null
   if (!order.preview) {
     if (order.channel === 'email') {
       const address = encodeURIComponent(row.recipient).replace('%40', '@')
-      const subject = encodeURIComponent(interpolate(copy.subject || 'Order request {number}', reference))
+      const subjectTemplate = catering ? copy.cateringSubject || 'Catering estimate request {number}' : copy.subject || 'Order request {number}'
+      const subject = encodeURIComponent(interpolate(subjectTemplate, reference))
       url = `mailto:${address}?subject=${subject}&body=${encodeURIComponent(message.replaceAll('\n', '\r\n'))}`
     } else if (order.channel === 'whatsapp') {
       url = `https://wa.me/${row.recipient}?text=${encodeURIComponent(message)}`
@@ -493,10 +533,46 @@ function orderResponse(row, copy = {}) {
   return { order, message, url }
 }
 
-function normalizeOrder(data) {
+function normalizeOrder(data, kind) {
   const requestId = boundedText(data.requestId, 'Request ID', 100, { required: true })
   if (!/^[a-zA-Z0-9_-]{12,100}$/.test(requestId)) throw invalid('Enter a valid request ID.')
   if (!CHANNELS.includes(data.channel)) throw invalid('Choose how to send your order.')
+  const catering = kind === 'catering'
+  const deliveryZip = boundedText(data.deliveryZip, 'Delivery ZIP code', 10)
+  if ((catering || deliveryZip) && !/^\d{5}(?:-\d{4})?$/.test(deliveryZip)) {
+    throw invalid('Enter a valid US ZIP code.')
+  }
+  const deliveryDate = boundedText(data.deliveryDate, 'Delivery date', 10)
+  if (catering || deliveryDate) {
+    const date = new Date(`${deliveryDate}T00:00:00Z`)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(deliveryDate) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== deliveryDate) {
+      throw invalid(catering ? 'Enter a valid event date.' : 'Enter a valid delivery date.')
+    }
+  }
+  const contact = boundedText(data.contact, 'Contact details', 160)
+  if (catering) {
+    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)
+    const phone = /^\+?\d{7,15}$/.test(contact.replace(/[\s().-]/g, ''))
+    if (!email && !phone) throw invalid('Enter a valid email address or phone number.')
+  }
+  const common = {
+    requestId,
+    channel: data.channel,
+    name: boundedText(data.name, 'Name', 100, { required: catering }),
+    contact,
+    note: boundedText(data.note, 'Order note', 600),
+  }
+  const fulfillment = { kind, deliveryZip, deliveryDate }
+  if (catering) {
+    return {
+      ...common,
+      fulfillment: {
+        ...fulfillment,
+        guests: integer(data.guests, 'Guest count', 1, 2000),
+        occasion: boundedText(data.occasion, 'Occasion', 100),
+      },
+    }
+  }
   if (!Array.isArray(data.items) || !data.items.length || data.items.length > 30) {
     throw invalid('Choose 1 to 30 dishes for your order.')
   }
@@ -510,17 +586,36 @@ function normalizeOrder(data) {
     quantities.set(id, total)
   }
   return {
-    requestId,
-    channel: data.channel,
-    name: boundedText(data.name, 'Name', 100),
-    contact: boundedText(data.contact, 'Contact details', 160),
-    note: boundedText(data.note, 'Order note', 600),
+    ...common,
     selection: [...quantities].sort(([left], [right]) => left.localeCompare(right)),
+    ...(deliveryZip || deliveryDate ? { fulfillment } : {}),
   }
 }
 
-async function submitOrder(request, env, db) {
-  const data = normalizeOrder(await readBody(request, 16_000))
+async function resolveDishPrices(db, selection, language, dictionary) {
+  const placeholders = selection.map(() => '?').join(', ')
+  const { results } = await db.prepare(
+    `SELECT id, name, price_cents, translations FROM menu_items WHERE available = 1 AND id IN (${placeholders})`,
+  ).bind(...selection.map(([id]) => id)).all()
+  const dishes = new Map(results.map((item) => [item.id, item]))
+  return selection.map(([id, quantity]) => {
+    const item = dishes.get(id)
+    if (!item) throw new HttpError(409, 'A dish is no longer available. Check the menu and try again.')
+    const line = { id, name: item.name, priceCents: item.price_cents, quantity }
+    if (language === 'en') return line
+    const translated = localizeFields(
+      { name: item.name, translations: JSON.parse(item.translations) },
+      STARTER_MENU.find((initial) => initial.id === id),
+      dictionary.dishes?.[id],
+      language,
+      ['name'],
+    )
+    return translated.name === item.name ? line : { ...line, messageName: translated.name }
+  })
+}
+
+async function submitOrder(request, env, db, kind) {
+  const data = normalizeOrder(await readBody(request, 16_000), kind)
   const language = normalizeLanguage(new URL(request.url).searchParams.get('lang'))
   const [requestHash, dictionary] = await Promise.all([
     digest(JSON.stringify(language === 'en' ? data : { ...data, language })),
@@ -544,33 +639,15 @@ async function submitOrder(request, env, db) {
   if (!recipient && !preview) {
     throw new HttpError(409, 'This ordering channel is not set up. Choose another available option.')
   }
-  const placeholders = data.selection.map(() => '?').join(', ')
-  const { results } = await db.prepare(
-    `SELECT id, name, price_cents, translations FROM menu_items WHERE available = 1 AND id IN (${placeholders})`,
-  ).bind(...data.selection.map(([id]) => id)).all()
-  const dishes = new Map(results.map((item) => [item.id, item]))
-  const items = data.selection.map(([id, quantity]) => {
-    const item = dishes.get(id)
-    if (!item) throw new HttpError(409, 'A dish is no longer available. Check the menu and try again.')
-    const line = { id, name: item.name, priceCents: item.price_cents, quantity }
-    if (language === 'en') return line
-    const translated = localizeFields(
-      { name: item.name, translations: JSON.parse(item.translations) },
-      STARTER_MENU.find((initial) => initial.id === id),
-      dictionary.dishes?.[id],
-      language,
-      ['name'],
-    )
-    return translated.name === item.name ? line : { ...line, messageName: translated.name }
-  })
+  const items = data.selection ? await resolveDishPrices(db, data.selection, language, dictionary) : []
   const total = items.reduce((sum, item) => sum + item.priceCents * item.quantity, 0)
   const id = crypto.randomUUID()
   const number = `AL-${id.replaceAll('-', '').slice(0, 10).toUpperCase()}`
   const inserted = await db.prepare(
     `INSERT INTO order_requests (
       id, request_id, request_hash, number, customer_name, contact, note, channel,
-      recipient, brand, status, preview, total_cents, items, created_at
-    ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?
+      recipient, brand, status, preview, total_cents, items, created_at, fulfillment_details
+    ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?
     WHERE NOT EXISTS (
       SELECT 1 FROM site_settings WHERE id = 1 AND json_extract(data, '$.ordersPaused') = 1
     )
@@ -578,6 +655,7 @@ async function submitOrder(request, env, db) {
   ).bind(
     id, data.requestId, requestHash, number, data.name, data.contact, data.note, data.channel,
     recipient, settings.brand, Number(preview), total, JSON.stringify(items), new Date().toISOString(),
+    JSON.stringify(data.fulfillment || {}),
   ).first()
   if (inserted) return respond(inserted, 201)
   const concurrent = await findExisting()
@@ -693,10 +771,18 @@ async function dashboard(db, env) {
       'SELECT COUNT(*) AS visits, COUNT(DISTINCT session_id) AS visitors FROM site_visits WHERE visit_date >= ?',
     ).bind(start),
     db.prepare(
-      `SELECT COUNT(*) AS count,
-        COALESCE(SUM(CASE WHEN status = 'requested' THEN total_cents ELSE 0 END), 0) AS requested,
-        COALESCE(SUM(CASE WHEN status IN ('confirmed', 'completed') THEN total_cents ELSE 0 END), 0) AS confirmed
-      FROM order_requests WHERE preview = 0 AND created_at >= ?`,
+      `WITH requests AS (
+        SELECT status, COALESCE(json_extract(fulfillment_details, '$.kind'), 'delivery') AS kind,
+          CASE WHEN json_extract(fulfillment_details, '$.kind') = 'catering'
+            THEN json_extract(fulfillment_details, '$.quoteCents') ELSE total_cents END AS amount
+        FROM order_requests WHERE preview = 0 AND created_at >= ?
+      )
+      SELECT COUNT(*) AS count,
+        COUNT(CASE WHEN kind = 'delivery' THEN 1 END) AS deliveries,
+        COUNT(CASE WHEN kind = 'catering' THEN 1 END) AS catering,
+        COALESCE(SUM(CASE WHEN status = 'requested' THEN amount ELSE 0 END), 0) AS requested,
+        COALESCE(SUM(CASE WHEN status IN ('confirmed', 'completed') THEN amount ELSE 0 END), 0) AS confirmed
+      FROM requests`,
     ).bind(start),
     db.prepare('SELECT visit_date AS date, COUNT(*) AS count FROM site_visits WHERE visit_date >= ? GROUP BY visit_date').bind(start),
     db.prepare(
@@ -727,6 +813,8 @@ async function dashboard(db, env) {
       visits: visits.visits,
       visitors: visits.visitors,
       orders: totals.count,
+      deliveryOrders: totals.deliveries,
+      cateringRequests: totals.catering,
       requestedCents: totals.requested,
       confirmedCents: totals.confirmed,
       byDay,
@@ -743,7 +831,7 @@ async function updateSettings(request, env, db) {
     const saved = await db.prepare(
       'UPDATE site_settings SET data = ? WHERE id = 1 AND data = ? RETURNING id',
     ).bind(JSON.stringify(settings), row.data).first()
-    if (saved) return json({ settings: publicSettings(settings, env) })
+    if (saved) return json({ settings: presentedSettings(settings, env, true) })
   }
   throw new HttpError(409, 'Settings changed while you were saving. Refresh and try again.')
 }
@@ -783,9 +871,23 @@ async function updateItem(request, db, id) {
 
 async function updateOrder(request, db, id) {
   const data = await readBody(request, 5_000)
-  if (!STATUSES.includes(data.status)) throw invalid('Choose a valid order status.')
-  const row = await db.prepare('UPDATE order_requests SET status = ? WHERE id = ? RETURNING *')
-    .bind(data.status, id).first()
+  const hasStatus = Object.hasOwn(data, 'status')
+  const hasQuote = Object.hasOwn(data, 'quoteCents')
+  if (!hasStatus && !hasQuote) throw invalid('Choose a status or enter a catering quote.')
+  if (hasStatus && !STATUSES.includes(data.status)) throw invalid('Choose a valid order status.')
+  const quote = hasQuote && data.quoteCents !== null
+    ? integer(data.quoteCents, 'Quote in cents', 1, 100_000_000)
+    : null
+  if (hasQuote) {
+    const current = await db.prepare('SELECT fulfillment_details FROM order_requests WHERE id = ?').bind(id).first()
+    if (!current) throw new HttpError(404, 'That order was not found.')
+    if (JSON.parse(current.fulfillment_details).kind !== 'catering') throw invalid('Only catering requests can have a quote.')
+  }
+  const row = await db.prepare(
+    `UPDATE order_requests SET status = COALESCE(?, status),
+      fulfillment_details = CASE WHEN ? THEN json_set(fulfillment_details, '$.quoteCents', ?)
+        ELSE fulfillment_details END WHERE id = ? RETURNING *`,
+  ).bind(hasStatus ? data.status : null, Number(hasQuote), quote, id).first()
   if (!row) throw new HttpError(404, 'That order was not found.')
   return json({ order: orderRecord(row) })
 }
@@ -809,7 +911,9 @@ async function handleApi(request, env, path) {
     return json(localizeStore(store, language, dictionary))
   }
   if (path === '/api/visit' && method === 'POST') return recordVisit(request, requireDb(env))
-  if (path === '/api/orders' && method === 'POST') return submitOrder(request, env, requireDb(env))
+  if (method === 'POST' && (path === '/api/orders' || path === '/api/catering')) {
+    return submitOrder(request, env, requireDb(env), path === '/api/catering' ? 'catering' : 'delivery')
+  }
   if (path === '/api/admin/login' && method === 'POST') return login(request, env, requireDb(env))
   if (path === '/api/admin/logout' && method === 'POST') {
     return json({ ok: true }, 200, { 'Set-Cookie': cookie(request, '', 0) })
@@ -836,23 +940,32 @@ const escapeMarkup = (value) => String(value).replace(/[&<>"']/g, (symbol) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[symbol])
 
-function localePath(language) {
-  return language === 'en' ? '/' : `/${language}`
+function localePath(language, family = 'home') {
+  const prefix = language === 'en' ? '' : `/${language}`
+  return (prefix + (family === 'catering' ? '/catering' : '')) || '/'
 }
 
-function canonicalUrl(settings, env, language = 'en') {
-  return settings.domain && !isPreview(env) ? `https://${settings.domain}${localePath(language)}` : ''
+function canonicalUrl(settings, env, language = 'en', family = 'home') {
+  return settings.domain && !isPreview(env) ? `https://${settings.domain}${localePath(language, family)}` : ''
 }
 
-function languageAlternates(canonical) {
+function languageAlternates(canonical, family) {
   const origin = new URL(canonical).origin
-  return [...LANGUAGES.map((language) => [language, origin + localePath(language)]), ['x-default', origin + '/']]
+  return [
+    ...LANGUAGES.map((language) => [language, origin + localePath(language, family)]),
+    ['x-default', origin + localePath('en', family)],
+  ]
 }
 
-function menuSchema(settings, items, canonical, language, categories) {
+function deliveryArea(settings) {
+  return settings.deliveryArea || [settings.city, settings.state].filter(Boolean).join(', ')
+}
+
+function kitchenSchema(settings, items, canonical, language, dictionary, family) {
+  const origin = new URL(canonical).origin
   const groups = new Map()
   for (const item of items) {
-    const category = categories?.[item.category] || item.category
+    const category = dictionary.categories?.[item.category] || item.category
     if (!groups.has(category)) groups.set(category, [])
     const dish = {
       '@type': 'MenuItem',
@@ -869,40 +982,44 @@ function menuSchema(settings, items, canonical, language, categories) {
     settings.instagram && `https://www.instagram.com/${settings.instagram}/`,
     settings.facebook,
   ].filter(Boolean)
-  const schema = {
-    '@context': 'https://schema.org',
+  const kitchen = {
     '@type': 'FoodEstablishment',
-    '@id': `${new URL(canonical).origin}/#kitchen`,
+    '@id': `${origin}/#kitchen`,
     name: settings.brand,
-    url: canonical,
+    url: origin + localePath(language),
     description: settings.tagline,
     image: new URL(settings.heroImage, canonical).href,
     servesCuisine: 'Armenian',
-    hasMenu: {
+  }
+  if (family === 'home') {
+    kitchen.hasMenu = {
       '@type': 'Menu',
       url: `${canonical}#menu`,
       inLanguage: language,
       hasMenuSection: [...groups].map(([name, hasMenuItem]) => ({ '@type': 'MenuSection', name, hasMenuItem })),
-    },
-  }
-  if (sameAs.length) schema.sameAs = sameAs
-  if (settings.email) schema.email = settings.email
-  if (settings.whatsapp) schema.telephone = `+${settings.whatsapp}`
-  if (settings.city || settings.state) {
-    schema.areaServed = {
-      '@type': 'Place',
-      name: [settings.city, settings.state].filter(Boolean).join(', '),
     }
   }
-  if (settings.address) {
-    schema.address = {
-      '@type': 'PostalAddress',
-      streetAddress: settings.address,
-      addressLocality: settings.city || undefined,
-      addressRegion: settings.state || undefined,
-      addressCountry: 'US',
-    }
+  if (sameAs.length) kitchen.sameAs = sameAs
+  if (settings.email) kitchen.email = settings.email
+  if (settings.whatsapp) kitchen.telephone = `+${settings.whatsapp}`
+  const area = deliveryArea(settings)
+  const areaServed = area ? { '@type': 'Place', name: area } : undefined
+  if (areaServed) kitchen.areaServed = areaServed
+  const service = (kind, name, page) => ({
+    '@type': 'Service',
+    '@id': `${origin}${localePath('en', page)}#${kind}`,
+    name,
+    serviceType: name,
+    provider: { '@id': kitchen['@id'] },
+    url: origin + localePath(language, page),
+    areaServed,
+  })
+  const catering = service('catering', dictionary.seo?.cateringService || 'Armenian event catering', 'catering')
+  const graph = [kitchen, catering]
+  if (family === 'home') {
+    graph.push(service('delivery', dictionary.seo?.deliveryService || 'Armenian food delivery', 'home'))
   }
+  const schema = { '@context': 'https://schema.org', '@graph': graph }
   return `<script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>`
 }
 
@@ -981,7 +1098,7 @@ function unescapeMarkup(value) {
   })[entity])
 }
 
-function localizeMarkup(template, language, dictionary) {
+function localizeMarkup(template, language, dictionary, family) {
   const ui = dictionary.ui || {}
   const attributeNames = { placeholder: 'placeholder', label: 'aria-label', alt: 'alt' }
   return template
@@ -1002,44 +1119,62 @@ function localizeMarkup(template, language, dictionary) {
     })
     .replace(/<a\b[^>]*\bdata-locale="(en|hy|ru)"[^>]*>/g, (tag, locale) => {
       const cleaned = tag.replace(/\saria-current="page"/, '')
+        .replace(/href="[^"]*"/, () => `href="${localePath(locale, family)}"`)
       return locale === language ? cleaned.replace(/>$/, ' aria-current="page">') : cleaned
     })
+    .replace(/<a\b[^>]*\bdata-catering-link\b[^>]*>/g, (tag) =>
+      tag.replace(/href="[^"]*"/, () => `href="${localePath(language, 'catering')}"`),
+    )
+    .replace(/<a\b[^>]*\bdata-home-link\b[^>]*>/g, (tag) =>
+      tag.replace(/href="[^"?#]*([?#][^"]*)?"/, (_, suffix = '') => `href="${localePath(language)}${suffix}"`),
+    )
     .replace(/(<[a-z][a-z\d-]*\b[^>]*\bid="current-language"[^>]*>)[^<]*/i, (_, open) => open + language.toUpperCase())
 }
 
-function seoHtml(template, settings, items, canonical, origin, language, dictionary) {
+function seoHtml(template, settings, items, canonical, origin, language, dictionary, family) {
+  const catering = family === 'catering'
   const area = [settings.city, settings.state].filter(Boolean).join(', ')
   const seo = dictionary.seo || {}
+  const titleKey = catering ? 'cateringTitle' : 'title'
+  const descriptionKey = catering ? 'cateringDescription' : 'description'
+  const location = area ? ' in {location}' : ''
   const title = interpolate(
-    (area ? seo.titleWithLocation : seo.title) || `{brand} | Armenian Home Cooking${area ? ' in {location}' : ''}`,
+    seo[titleKey + (area ? 'WithLocation' : '')] ||
+      (catering ? `{brand} | Armenian Catering${location}` : `{brand} | Armenian Food Delivery and Catering${location}`),
     { brand: settings.brand, location: area },
   )
   const description = interpolate(
-    (area ? seo.descriptionWithLocation : seo.description) || `Browse the menu and request an order from {brand}, a small-batch Armenian home kitchen${area ? ' in {location}' : ''}.`,
+    seo[descriptionKey + (area ? 'WithLocation' : '')] ||
+      (catering
+        ? `Request an Armenian catering quote from {brand}${location} for a party, family gathering or group event.`
+        : `Order homemade Armenian food for delivery from {brand}${location}, or request catering for your next party or gathering.`),
     { brand: settings.brand, location: area },
   )
   const canonicalMarkup = canonical
     ? [
       `<link rel="canonical" href="${escapeMarkup(canonical)}">`,
-      ...languageAlternates(canonical).map(([locale, url]) => `<link rel="alternate" hreflang="${locale}" href="${escapeMarkup(url)}">`),
+      ...languageAlternates(canonical, family).map(([locale, url]) => `<link rel="alternate" hreflang="${locale}" href="${escapeMarkup(url)}">`),
       `<meta property="og:url" content="${escapeMarkup(canonical)}">`,
     ].join('\n')
     : '<meta name="robots" content="noindex, nofollow">'
-  const image = escapeMarkup(new URL(settings.heroImage, canonical || origin).href)
+  const image = escapeMarkup(new URL(catering ? '/assets/catering-table.webp' : settings.heroImage, canonical || origin).href)
+  const imageAlt = catering
+    ? seo.cateringImageAlt || 'Armenian dishes laid out on a table for a gathering'
+    : storefrontImageAlt(settings, 'heroImage', seo)
   const shareMarkup = [
     `<meta property="og:site_name" content="${escapeMarkup(settings.brand)}">`,
     `<meta property="og:locale" content="${{ en: 'en_US', hy: 'hy_AM', ru: 'ru_RU' }[language]}">`,
     `<meta property="og:image" content="${image}">`,
-    `<meta property="og:image:alt" content="${escapeMarkup(storefrontImageAlt(settings, 'heroImage', seo))}">`,
+    `<meta property="og:image:alt" content="${escapeMarkup(imageAlt)}">`,
     `<meta name="twitter:image" content="${image}">`,
   ].join('\n')
-  return storefrontMarkup(localizeMarkup(template, language, dictionary), settings, dictionary)
+  return storefrontMarkup(localizeMarkup(template, language, dictionary, family), settings, dictionary)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeMarkup(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${escapeMarkup(description)}">`)
     .replace(/<meta property="og:title" content="[^"]*">/, () => `<meta property="og:title" content="${escapeMarkup(title)}">`)
     .replace(/<meta property="og:description" content="[^"]*">/, () => `<meta property="og:description" content="${escapeMarkup(description)}">`)
     .replace('<!-- store-canonical -->', () => `${canonicalMarkup}\n${shareMarkup}`)
-    .replace('<!-- store-schema -->', () => canonical ? menuSchema(settings, items, canonical, language, dictionary.categories) : '')
+    .replace('<!-- store-schema -->', () => canonical ? kitchenSchema(settings, items, canonical, language, dictionary, family) : '')
     .replace(/<!-- store-menu-start -->[\s\S]*?<!-- store-menu-end -->/, () => menuMarkup(items, dictionary))
 }
 
@@ -1101,13 +1236,15 @@ async function handlePage(request, env, path) {
         : 'User-agent: *\nDisallow: /\n')
     }
     if (!canonical) return plain(head ? null : 'Sitemap unavailable.', undefined, 404)
-    const alternates = languageAlternates(canonical)
-    const links = alternates.map(([locale, url]) =>
-      `<xhtml:link rel="alternate" hreflang="${locale}" href="${escapeMarkup(url)}"/>`,
-    ).join('')
-    const entries = alternates.slice(0, LANGUAGES.length).map(([, url]) =>
-      `<url><loc>${escapeMarkup(url)}</loc>${links}</url>`,
-    ).join('')
+    const entries = ['home', 'catering'].map((family) => {
+      const alternates = languageAlternates(canonical, family)
+      const links = alternates.map(([locale, url]) =>
+        `<xhtml:link rel="alternate" hreflang="${locale}" href="${escapeMarkup(url)}"/>`,
+      ).join('')
+      return alternates.slice(0, LANGUAGES.length).map(([, url]) =>
+        `<url><loc>${escapeMarkup(url)}</loc>${links}</url>`,
+      ).join('')
+    }).join('')
     return plain(
       head ? null : `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${entries}</urlset>`,
       'application/xml; charset=utf-8',
@@ -1117,11 +1254,14 @@ async function handlePage(request, env, path) {
     const page = await fetchAsset(request, env, '/admin.html')
     return withRobots(page, head ? null : page.body)
   }
-  const languageRoute = path.match(/^\/(hy|ru)\/?$/)
-  if (path === '/' || path === '/index.html' || languageRoute) {
-    const page = await fetchAsset(request, env, '/index.html')
+  const homeRoute = path.match(/^\/(?:(hy|ru)\/?|index\.html)?$/)
+  const cateringRoute = path.match(/^\/(?:(hy|ru)\/)?catering(?:\/|\.html)?$/)
+  const pageRoute = cateringRoute || homeRoute
+  if (pageRoute) {
+    const family = cateringRoute ? 'catering' : 'home'
+    const page = await fetchAsset(request, env, cateringRoute ? '/catering.html' : '/index.html')
     if (!page.ok) return page
-    const language = normalizeLanguage(languageRoute?.[1])
+    const language = normalizeLanguage(pageRoute[1])
     const [store, dictionary] = await Promise.all([
       env.DB
         ? readStore(env.DB, env)
@@ -1129,7 +1269,7 @@ async function handlePage(request, env, path) {
       localeDictionary(request, env, language),
     ])
     const { settings, items } = localizeStore(store, language, dictionary)
-    const canonical = canonicalUrl(settings, env, language)
+    const canonical = canonicalUrl(settings, env, language, family)
     const headers = new Headers(page.headers)
     headers.delete('Content-Length')
     headers.delete('Content-Encoding')
@@ -1137,7 +1277,7 @@ async function handlePage(request, env, path) {
     headers.set('Cache-Control', 'no-cache')
     headers.set('Content-Language', language)
     if (!canonical) headers.set('X-Robots-Tag', 'noindex, nofollow')
-    return new Response(head ? null : seoHtml(await page.text(), settings, items, canonical, new URL(request.url).origin, language, dictionary), {
+    return new Response(head ? null : seoHtml(await page.text(), settings, items, canonical, new URL(request.url).origin, language, dictionary, family), {
       status: page.status,
       headers,
     })

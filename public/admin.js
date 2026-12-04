@@ -4,9 +4,11 @@ const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD
 const formatMoney = cents => money.format((Number(cents) || 0) / 100);
 const count = new Intl.NumberFormat('en-US');
 const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const calendarDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 const localDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 const statusLabels = { requested: 'Requested', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' };
 const channelLabels = { email: 'Email', whatsapp: 'WhatsApp', instagram: 'Instagram' };
+const orderKindLabels = { delivery: 'Delivery', catering: 'Catering' };
 const translationLanguages = ['hy', 'ru'];
 const views = ['overview', 'orders', 'menu', 'storefront', 'settings'];
 const settingsForm = $('#settings-form');
@@ -39,7 +41,8 @@ const loginButton = $('#login-button');
 const fileInput = $('#dish-photo-file');
 let state;
 let dishId;
-let orderId;
+let activeOrder;
+let orderKindFilter = '';
 let uploadedPhoto = '';
 let photoVersion = 0;
 let photoPreparing = false;
@@ -264,10 +267,14 @@ function renderStats() {
   const cards = [
     ['Page views', count.format(stats.visits), 'Last ' + days + ' days', 'eye'],
     ['Visitors', count.format(stats.visitors), 'Unique browser sessions', 'users'],
-    ['Orders', count.format(stats.orders), 'Last ' + days + ' days', 'orders'],
+    [Number.isInteger(stats.deliveryOrders) ? 'Delivery orders' : 'Requests',
+      count.format(stats.deliveryOrders ?? stats.orders), 'Last ' + days + ' days', 'orders'],
     ['Requested value', formatMoney(stats.requestedCents), 'Awaiting confirmation', 'dollar'],
     ['Confirmed sales', formatMoney(stats.confirmedCents), 'Confirmed and completed', 'dollar'],
   ];
+  if (Number.isInteger(stats.cateringRequests)) {
+    cards.splice(3, 0, ['Catering requests', count.format(stats.cateringRequests), 'Last ' + days + ' days', 'orders']);
+  }
   $('#metrics').innerHTML = cards.map(([title, value, caption, symbol]) =>
     '<article class="metric"><div class="metric-head"><span>' + title + '</span>' + icon(symbol) +
     '</div><strong>' + text(value) + '</strong><p>' + caption + '</p></article>').join('');
@@ -277,13 +284,13 @@ function renderStats() {
   if (visitDays.some(day => day.visits || day.orders)) {
     const plot = document.createElement('div');
     plot.className = 'plot';
-    plot.setAttribute('aria-label', 'Daily visits and orders for the last ' + days + ' days');
+    plot.setAttribute('aria-label', 'Daily visits and requests for the last ' + days + ' days');
     plot.setAttribute('role', 'list');
     for (const day of visitDays) {
       const column = document.createElement('div');
       column.className = 'plot-day';
       column.setAttribute('role', 'listitem');
-      column.title = labelDate(day.date) + ' · ' + day.visits + ' visits · ' + day.orders + ' orders';
+      column.title = labelDate(day.date) + ' · ' + day.visits + ' visits · ' + day.orders + ' requests';
       column.setAttribute('aria-label', column.title);
       for (const key of ['visits', 'orders']) {
         const bar = document.createElement('div');
@@ -298,7 +305,7 @@ function renderStats() {
       text(labelDate(visitDays.at(-1).date)) + '</span></div></div>';
     $('.chart', $('#chart')).prepend(plot);
   } else {
-    $('#chart').innerHTML = '<p class="empty">Daily visits and orders will appear here as customers use the storefront.</p>';
+    $('#chart').innerHTML = '<p class="empty">Daily visits and requests will appear here as customers use the storefront.</p>';
   }
 
   const sources = stats.bySource || [];
@@ -336,6 +343,16 @@ function orderNumber(order) {
   return order.number ?? order.id;
 }
 
+function orderKind(order) {
+  return order.kind === 'catering' ? 'catering' : 'delivery';
+}
+
+function orderAmount(order) {
+  if (orderKind(order) === 'delivery') return formatMoney(order.totalCents);
+  if (Number.isInteger(order.quoteCents)) return '<span class="amount-label">Quote</span> ' + formatMoney(order.quoteCents);
+  return '<span class="amount-label">Quote requested</span>';
+}
+
 function orderTable(orders, empty) {
   if (!orders.length) return '<p class="empty">' + text(empty) + '</p>';
   const rows = orders.map(order => {
@@ -343,19 +360,20 @@ function orderTable(orders, empty) {
     const previewPill = order.preview ? ' <span class="pill test">Test</span>' : '';
     const status = statusLabels[order.status] || 'Requested';
     return '<tr><td><strong>' + number + '</strong>' + previewPill +
+      '<span class="request-type">' + orderKindLabels[orderKind(order)] + '</span>' +
       '</td><td class="name-cell">' + text(order.name || 'Guest') + '</td><td>' + text(orderDate(order.createdAt)) +
       '</td><td>' + text(channelLabels[order.channel] || 'Storefront') + '</td><td><span class="pill ' +
       (statusLabels[order.status] ? order.status : 'requested') + '">' + status + '</span></td><td>' +
-      formatMoney(order.totalCents) + '</td><td><button type="button" class="text-button" data-order="' +
-      text(order.id) + '" aria-label="View order ' + number + '">View</button></td></tr>';
+      orderAmount(order) + '</td><td><button type="button" class="text-button" data-order="' +
+      text(order.id) + '" aria-label="View request ' + number + '">View</button></td></tr>';
   }).join('');
-  return '<div class="table-frame" tabindex="0" aria-label="Orders table"><table><thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Date</th>' +
-    '<th scope="col">Channel</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Details</th></tr></thead><tbody>' +
+  return '<div class="table-frame" tabindex="0" aria-label="Requests table"><table><thead><tr><th scope="col">Request</th><th scope="col">Customer</th><th scope="col">Received</th>' +
+    '<th scope="col">Channel</th><th scope="col">Status</th><th scope="col">Amount</th><th scope="col">Details</th></tr></thead><tbody>' +
     rows + '</tbody></table></div>';
 }
 
 function renderOrders() {
-  $('#recent-orders').innerHTML = orderTable(state.orders.slice(0, 5), 'New order requests will appear here.');
+  $('#recent-orders').innerHTML = orderTable(state.orders.slice(0, 5), 'New delivery and catering requests will appear here.');
   filterOrders();
 }
 
@@ -363,30 +381,53 @@ function filterOrders() {
   const query = $('#order-query').value.trim().toLowerCase();
   const status = $('#order-status').value;
   const matching = state.orders.filter(order =>
+    (!orderKindFilter || orderKind(order) === orderKindFilter) &&
     (!status || order.status === status) &&
-    [orderNumber(order), order.name, order.contact, channelLabels[order.channel]]
+    [orderNumber(order), order.name, order.contact, order.deliveryZip, order.occasion, channelLabels[order.channel]]
       .some(value => String(value ?? '').toLowerCase().includes(query)));
-  $('#order-list').innerHTML = orderTable(matching, state.orders.length ? 'No orders match these filters.' : 'There are no order requests yet.');
+  $('#order-list').innerHTML = orderTable(matching, state.orders.length ? 'No requests match these filters.' : 'There are no delivery or catering requests yet.');
+}
+
+for (const button of $$('[data-order-kind]')) {
+  button.addEventListener('click', () => {
+    orderKindFilter = button.dataset.orderKind;
+    for (const choice of $$('[data-order-kind]')) choice.setAttribute('aria-pressed', String(choice === button));
+    filterOrders();
+  });
 }
 
 $('#order-query').addEventListener('input', filterOrders);
 $('#order-status').addEventListener('change', filterOrders);
 
 function showOrder(order) {
-  orderId = order.id;
-  $('#order-dialog-title').textContent = 'Order ' + orderNumber(order);
+  activeOrder = order;
+  const catering = orderKind(order) === 'catering';
+  const type = catering ? 'Catering request' : 'Delivery order';
+  $('#order-dialog-title').textContent = type + ' ' + orderNumber(order);
   const preview = order.preview
-    ? '<p class="notice">Test order. Delivery is disabled in test mode, and this order is excluded from sales totals.</p>'
-    : '<p class="field-help">Confirm the request here once you have agreed on the order with the customer.</p>';
+    ? '<p class="notice">Test request, excluded from sales totals.</p>'
+    : '<p class="field-help">Confirm the request here after you agree on the details with the customer.</p>';
   const meta = [['Customer', order.name || 'Guest'], ['Contact', order.contact || '—'],
-    ['Received', orderDate(order.createdAt)], ['Order channel', channelLabels[order.channel] || 'Storefront']];
+    ['Received', orderDate(order.createdAt)], ['Contact channel', channelLabels[order.channel] || 'Storefront']];
+  if (order.deliveryZip) meta.push(['Delivery ZIP code', order.deliveryZip]);
+  if (order.deliveryDate) {
+    const day = new Date(order.deliveryDate);
+    meta.push([catering ? 'Event date' : 'Requested delivery date',
+      Number.isFinite(day.valueOf()) ? calendarDate.format(day) : order.deliveryDate]);
+  }
+  if (Number.isInteger(order.guests)) meta.push(['Guests', count.format(order.guests)]);
+  if (order.occasion) meta.push(['Occasion', order.occasion]);
   const lines = (order.items || []).map(item => '<li><span>' + count.format(item.quantity) + ' × ' +
     text(item.name) + '</span><span>' + formatMoney(item.quantity * item.priceCents) + '</span></li>').join('');
+  const summary = catering ? '' : '<ul class="order-items">' + lines + '</ul><div class="order-total"><span>Order total</span><strong>' +
+    formatMoney(order.totalCents) + '</strong></div>';
   $('#order-details').innerHTML = preview + '<dl class="order-meta">' + meta.map(([name, value]) =>
     '<div><dt>' + name + '</dt><dd>' + text(value) + '</dd></div>').join('') +
-    '</dl>' + (order.note ? '<p class="order-note">' + text(order.note) + '</p>' : '') +
-    '<ul class="order-items">' + lines + '</ul><div class="order-total"><span>Order total</span><strong>' +
-    formatMoney(order.totalCents) + '</strong></div>';
+    '</dl>' + (order.note ? '<p class="order-note">' + text(order.note) + '</p>' : '') + summary;
+  $('#catering-quote').hidden = !catering;
+  const quote = orderForm.elements.quote;
+  quote.disabled = !catering;
+  quote.value = Number.isInteger(order.quoteCents) ? (order.quoteCents / 100).toFixed(2) : '';
   orderForm.elements.status.value = order.status;
   notice($('#order-error'));
   orderDialog.showModal();
@@ -402,14 +443,25 @@ for (const container of ['#recent-orders', '#order-list']) {
 
 orderForm.addEventListener('submit', async event => {
   event.preventDefault();
+  const changes = {};
+  const fields = orderForm.elements;
+  if (fields.status.value !== activeOrder.status) changes.status = fields.status.value;
+  if (orderKind(activeOrder) === 'catering') {
+    const cents = fields.quote.value === '' ? null : Math.round(Number(fields.quote.value) * 100);
+    if (cents !== (activeOrder.quoteCents ?? null)) changes.quoteCents = cents;
+  }
+  if (!Object.keys(changes).length) {
+    orderDialog.close();
+    return;
+  }
   markBusy(orderForm, true);
   notice($('#order-error'));
   try {
-    const { order } = await api('orders/' + encodeURIComponent(orderId), 'PATCH', { status: orderForm.elements.status.value });
+    const { order } = await api('orders/' + encodeURIComponent(activeOrder.id), 'PATCH', changes);
     state.orders = state.orders.map(current => current.id === order.id ? order : current);
     renderOrders();
     orderDialog.close();
-    feedback('Order status updated.');
+    feedback('Request updated.');
     try {
       const refreshed = await api('dashboard');
       if (state) {

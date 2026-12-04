@@ -82,7 +82,7 @@
         </section>
         <div class="analytics">
           <section class="panel activity-panel">
-            <header><h2>Daily activity</h2><div class="legend"><span>Visits</span><span>Orders</span></div></header>
+            <header><h2>Daily activity</h2><div class="legend"><span>Visits</span><span>Requests</span></div></header>
             <div id="chart"></div>
           </section>
           <section class="panel traffic-panel">
@@ -91,19 +91,24 @@
           </section>
         </div>
         <section class="panel">
-          <header><h2>Recent orders</h2><button type="button" data-view="orders" class="text-button">View all orders</button></header>
+          <header><h2>Recent requests</h2><button type="button" data-view="orders" class="text-button">View all requests</button></header>
           <div id="recent-orders"></div>
         </section>
       </div>
 
       <div class="page" id="view-orders" hidden>
         <header class="page-header">
-          <div><h1 tabindex="-1">Orders</h1><p>Review the latest 250 requests and record which orders you’ve confirmed.</p></div>
+          <div><h1 tabindex="-1">Orders</h1><p>Manage delivery orders and catering requests.</p></div>
         </header>
         <section class="panel">
+          <div class="request-tabs" role="group" aria-label="Request type">
+            <button type="button" data-order-kind="" aria-pressed="true">All requests</button>
+            <button type="button" data-order-kind="delivery" aria-pressed="false">Delivery</button>
+            <button type="button" data-order-kind="catering" aria-pressed="false">Catering</button>
+          </div>
           <div class="toolbar">
-            <label class="search"><svg aria-hidden="true"><use href="#icon-search"/></svg><input type="search" id="order-query" aria-label="Search orders" placeholder="Search orders"></label>
-            <select id="order-status" aria-label="Filter by order status">
+            <label class="search"><svg aria-hidden="true"><use href="#icon-search"/></svg><input type="search" id="order-query" aria-label="Search requests" placeholder="Search requests"></label>
+            <select id="order-status" aria-label="Filter by request status">
               <option value="">All statuses</option><option value="requested">Requested</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option>
             </select>
           </div>
@@ -209,8 +214,8 @@
             <div class="fields">
               <label>Business name<input required name="brand" maxlength="90"></label>
               <label>Tagline<input name="tagline" maxlength="160"></label>
-              <label class="full">Announcement<input name="announcement" maxlength="220" placeholder="Preorders open for Saturday pickup"></label>
-              <label class="full">Pickup and delivery information<textarea name="fulfillment" maxlength="220" rows="3"></textarea></label>
+              <label class="full">Announcement<input name="announcement" maxlength="220" placeholder="Preorders open for Saturday delivery"></label>
+              <label class="full">Delivery information<textarea name="fulfillment" maxlength="220" rows="3" placeholder="Delivery by arrangement"></textarea><span class="field-help">Let customers know how to arrange a delivery.</span></label>
             </div>
           </section>
           <section class="panel field-panel">
@@ -232,7 +237,8 @@
             <div class="fields">
               <label>City<input name="city" maxlength="80" autocomplete="address-level2"></label>
               <label>State<input name="state" maxlength="80" autocomplete="address-level1"></label>
-              <label class="full">Public pickup address<input name="address" maxlength="200" autocomplete="street-address"><span class="field-help">You can share the address privately after confirming the order.</span></label>
+              <label class="full">Delivery area<input name="deliveryArea" maxlength="220" placeholder="Cities or ZIP codes you serve"><span class="field-help">Shown to customers on the storefront.</span></label>
+              <label class="full">Private business address<input name="address" maxlength="200" autocomplete="street-address"><span class="field-help">Saved in your dashboard for your records.</span></label>
               <label class="full">Connected domain<input name="domain" maxlength="220" inputmode="url" placeholder="yourdomain.com"><span class="field-help">Use your domain here after connecting it to the storefront. Search engines use it as your preferred URL.</span></label>
             </div>
           </section>
@@ -301,14 +307,15 @@
       </header>
       <div class="dialog-body">
         <div id="order-details"></div>
-        <label>Order status<select name="status">
+        <label>Request status<select name="status">
           <option value="requested">Requested</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option>
         </select></label>
+        <label class="quote-field" id="catering-quote" hidden>Quote in USD<input name="quote" type="number" inputmode="decimal" min="0.01" max="1000000" step="0.01" placeholder="325.00"><span class="field-help">Record your quote here. Share it separately with the customer through their chosen channel.</span></label>
         <p class="notice error" id="order-error" role="alert" hidden></p>
       </div>
       <footer class="dialog-actions">
         <button type="button" class="button" data-close>Close</button>
-        <button type="submit" class="button primary">Save status</button>
+        <button type="submit" class="button primary">Save changes</button>
       </footer>
     </form>
   </dialog>

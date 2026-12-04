@@ -88,6 +88,8 @@ h1 em { margin-top: .055em; color: var(--apricot-light); }
 .section-intro h2, .kitchen-copy h2, .order-layout h2 { margin-top: 9px; font-size: clamp(3.95rem, 6.4vw, 6.1rem); line-height: .94; letter-spacing: -.014em; }
 html[lang="hy"] :is(.section-intro h2, .kitchen-copy h2, .order-layout h2) { font-size: clamp(2.5rem, 4.4vw, 5.1rem); line-height: 1.04; }
 .section-description { margin: 0; color: var(--muted); font-size: 1.04rem; }
+.delivery-area { display: flex; align-items: start; gap: 6px; margin: 8px 0 0; color: var(--rust); font-size: .94rem; font-weight: 700; }
+.delivery-area .icon { margin-top: 2px; }
 .sample-label { margin: 7px 0 0; color: var(--muted); font-size: .875rem; }
 .menu-tools { display: flex; justify-content: space-between; align-items: center; gap: 10px 20px; margin-block: 30px 20px; padding-top: 16px; border-top: 1px solid #e1cdbd; }
 .filters { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -120,6 +122,15 @@ html[lang="hy"] .card-body h3 { font-size: clamp(1.25rem, 1.65vw, 1.75rem); line
 .add-button, .close-button { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; padding: 0; border: 1px solid #d9b9a8; border-radius: 50%; background: transparent; transition: color .16s ease, border-color .16s ease, background-color .16s ease; }
 .add-button:hover, .add-button.has-items, .close-button:hover { color: var(--paper); border-color: var(--wine); background: var(--wine); }
 
+.catering-section { padding-bottom: 73px; }
+.catering-layout { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: stretch; overflow: hidden; border: 1px solid #d8b59f; border-radius: 16px; background: #f2d2bd; }
+.catering-copy { align-self: center; padding: clamp(26px, 4vw, 58px); }
+.catering-copy h2 { margin-top: 8px; font-size: clamp(3.7rem, 5.65vw, 5.75rem); line-height: .92; letter-spacing: -.014em; }
+.catering-copy h2 em { display: block; margin-top: .04em; color: var(--rust); overflow-wrap: anywhere; }
+html[lang="hy"] .catering-copy h2 { font-size: clamp(2.35rem, 4.1vw, 4.65rem); line-height: 1.06; }
+.catering-copy > p:not(.eyebrow) { max-width: 320px; margin: 18px 0 20px; }
+.catering-photo { width: 100%; height: 100%; min-height: 330px; object-fit: cover; }
+
 .kitchen-section { padding-block: 75px 80px; background: #efe0d3; }
 .kitchen-layout { display: grid; grid-template-columns: 1.07fr .93fr; align-items: center; gap: clamp(48px, 8vw, 121px); }
 .kitchen-figure { padding: 9px; border: 1px solid #c99c87; border-radius: 12px 90px 12px 12px; }
@@ -146,7 +157,7 @@ html[lang="hy"] .card-body h3 { font-size: clamp(1.25rem, 1.65vw, 1.75rem); line
 .site-footer .brand { font-size: 1.85rem; }
 .footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .footer-links .owner-link { color: var(--muted); font-weight: 500; }
-.footer-address { color: var(--muted); white-space: pre-line; }
+.footer-delivery-area { max-width: 245px; color: var(--muted); white-space: pre-line; }
 
 .toast { position: fixed; z-index: 5; right: 24px; bottom: 24px; max-width: calc(100% - 48px); padding: 12px 16px; border-radius: 5px; color: var(--paper); background: var(--wine); box-shadow: 0 6px 22px #321c2050; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 .toast.is-visible { opacity: 1; }
@@ -180,6 +191,8 @@ html[lang="hy"] .card-body h3 { font-size: clamp(1.25rem, 1.65vw, 1.75rem); line
 .field-label small { color: var(--muted); font-size: .88rem; font-weight: 400; }
 .field { display: block; width: 100%; min-height: 43px; padding: 8px 11px; border: 1px solid #d8bab0; border-radius: 5px; color: var(--ink); background: white; }
 textarea.field { resize: vertical; }
+.delivery-fields { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: end; gap: 10px; }
+.delivery-note { margin: 8px 0 0; color: var(--muted); font-size: .9rem; }
 .channels { display: grid; gap: 6px; margin: 13px 0 0; padding: 0; border: 0; }
 .channels legend { margin-bottom: 8px; }
 .channel { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 9px; border: 1px solid #d8bab0; border-radius: 5px; cursor: pointer; }
@@ -247,6 +260,10 @@ textarea.field { resize: vertical; }
   .card-category { font-size: .77rem; }
   .card-body h3 { font-size: clamp(1.65rem, 5.6vw, 2.35rem); }
   .card-description { font-size: .9rem; }
+  .catering-section { padding-bottom: 46px; }
+  .catering-layout { grid-template-columns: minmax(0, 1fr); }
+  .catering-copy { padding: 25px; }
+  .catering-photo { min-height: 0; aspect-ratio: 1.66; }
   .kitchen-section { padding-block: 42px 51px; }
   .kitchen-layout { grid-template-columns: 1fr; gap: 24px; }
   .kitchen-figure { border-top-right-radius: 58px; }
@@ -270,6 +287,7 @@ textarea.field { resize: vertical; }
   .language-switcher summary .icon { display: none; }
   .menu-grid { grid-template-columns: minmax(0, 1fr); }
   .drawer-header, .drawer-content { padding-inline: 18px; }
+  .delivery-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

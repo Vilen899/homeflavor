@@ -1,0 +1,401 @@
+.catering-page .header-nav [aria-current="page"] {
+  color: var(--rust);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.catering-hero {
+  background: radial-gradient(ellipse at 74% 25%, #68323f 0%, #47212e 42%, var(--wine-dark) 79%);
+  color: var(--cream);
+}
+
+.catering-hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5.5rem);
+  padding-block: clamp(3rem, 6vw, 6.5rem);
+}
+
+.catering-intro h1 {
+  font-size: clamp(3.6rem, 6.6vw, 7rem);
+  line-height: .93;
+}
+
+.catering-intro h1 span,
+.catering-intro h1 em {
+  overflow-wrap: normal;
+}
+
+html[lang="hy"] .catering-intro h1 {
+  font-size: clamp(2.4rem, 4.45vw, 4.9rem);
+  line-height: 1.05;
+}
+
+.catering-lede {
+  max-width: 37ch;
+  margin: 1.3rem 0 0;
+  color: #f3e0d7;
+}
+
+.catering-art {
+  width: 100%;
+  max-width: 43rem;
+  justify-self: end;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid #f3b28880;
+  border-radius: 40% 40% 13px 13px / 19% 19% 13px 13px;
+}
+
+.catering-art img {
+  width: 100%;
+  aspect-ratio: 1.38;
+  object-fit: cover;
+  border-radius: 40% 40% 9px 9px / 17% 17% 9px 9px;
+  background: var(--wine);
+}
+
+.catering-art figcaption {
+  margin: .45rem .4rem .1rem;
+  color: #f3d9ca;
+  font-size: .76rem;
+  text-align: right;
+}
+
+.catering-planning,
+.catering-questions {
+  display: grid;
+  gap: 2rem;
+  padding-block: clamp(2.8rem, 6vw, 5.5rem);
+}
+
+.catering-planning {
+  grid-template-columns: minmax(0, 1.12fr) repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.catering-page h2 {
+  margin: .45rem 0 .65rem;
+  font-size: clamp(2.7rem, 5vw, 4.65rem);
+  line-height: .98;
+}
+
+html[lang="hy"] .catering-page h2 {
+  font-size: clamp(2.05rem, 3.3vw, 3.35rem);
+  line-height: 1.12;
+}
+
+.catering-step {
+  min-height: 100%;
+  padding: 1.2rem 0 0 1.4rem;
+  border-left: 1px solid var(--line);
+}
+
+.catering-step .icon,
+.catering-location .icon {
+  color: var(--rust);
+}
+
+.catering-step h3 {
+  margin-top: .45rem;
+  font-size: clamp(1.55rem, 2.65vw, 2.3rem);
+  line-height: 1.06;
+}
+
+.catering-step p,
+.catering-booking-copy > p:not(.eyebrow),
+.catering-questions details p {
+  margin: .55rem 0 0;
+  color: var(--muted);
+}
+
+.catering-step p {
+  max-width: 30ch;
+}
+
+.catering-booking {
+  padding-block: clamp(2.8rem, 6vw, 5.5rem);
+  background: #efe0d3;
+}
+
+.catering-booking-inner {
+  display: grid;
+  grid-template-columns: minmax(0, .76fr) minmax(0, 1.24fr);
+  gap: clamp(1.55rem, 5vw, 5rem);
+  align-items: start;
+}
+
+.catering-booking-copy {
+  padding-top: clamp(.25rem, 3vw, 2.3rem);
+}
+
+.catering-booking-copy > p:not(.eyebrow) {
+  max-width: 29ch;
+}
+
+.catering-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: .5rem;
+}
+
+.catering-location .icon {
+  margin-top: .16em;
+}
+
+.catering-card {
+  min-width: 0;
+  padding: clamp(1rem, 3.65vw, 2.5rem);
+  border: 1px solid #ddc2ad;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: 0 12px 28px #572a1e0d;
+}
+
+.catering-card fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.catering-card fieldset:disabled {
+  opacity: .66;
+}
+
+.catering-form-grid,
+.catering-channel-options {
+  display: grid;
+  gap: .85rem 1rem;
+}
+
+.catering-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.catering-wide {
+  grid-column: 1 / -1;
+}
+
+.catering-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-weight: 600;
+  font-size: .95rem;
+}
+
+.catering-field input,
+.catering-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 1px solid #dec6b8;
+  border-radius: 8px;
+  background: #fffdf9;
+  color: var(--ink);
+  font: 400 1rem/1.4 var(--body);
+}
+
+.catering-field textarea {
+  resize: vertical;
+}
+
+.catering-card .catering-channels {
+  margin-top: 1.15rem;
+}
+
+.catering-channels legend {
+  margin-bottom: .5rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.catering-channel-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .4rem;
+}
+
+.catering-channel-options label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: 5px;
+  min-height: 46px;
+  padding: 6px 8px;
+  border: 1px solid #dec6b8;
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: .86rem;
+  overflow-wrap: anywhere;
+}
+
+.catering-channel-options label:has(:checked) {
+  border-color: var(--rust);
+  background: #f6e6d8;
+}
+
+.catering-channel-options label:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+
+.catering-channel-options input {
+  margin: 0;
+  accent-color: var(--wine);
+}
+
+.catering-channel-options small {
+  grid-column: 2;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.catering-channel-note,
+.catering-notice,
+.catering-error,
+.catering-copy-status {
+  margin: .75rem 0 0;
+  color: var(--muted);
+  font-size: .92rem;
+}
+
+.catering-notice {
+  margin: 0 0 .9rem;
+  padding: .7rem .8rem;
+  border-radius: 7px;
+  background: #f5e6d9;
+  color: var(--ink);
+}
+
+.catering-error {
+  padding: .6rem .7rem;
+  border-left: 3px solid #a54639;
+  background: #fbe7e1;
+  color: #7d3026;
+}
+
+.catering-submit {
+  min-width: min(100%, 15rem);
+  margin-top: 1rem;
+}
+
+.catering-result-ref {
+  margin: 0 0 .3rem;
+  color: var(--rust);
+  font-size: .82rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.catering-result h3 {
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  line-height: 1.1;
+}
+
+.catering-result > p:not(.catering-result-ref) {
+  margin: .7rem 0;
+}
+
+.catering-result > a.button {
+  margin-bottom: 1rem;
+}
+
+.catering-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+
+.catering-text-button {
+  border: 0;
+  background: transparent;
+  color: var(--rust);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.catering-copy-status:empty {
+  display: none;
+}
+
+.catering-questions {
+  grid-template-columns: minmax(0, .74fr) minmax(0, 1.26fr);
+  align-items: start;
+}
+
+.catering-questions details {
+  padding: 1rem 0;
+  border-bottom: 1px solid #dfcabb;
+}
+
+.catering-questions details:first-child {
+  border-top: 1px solid #dfcabb;
+}
+
+.catering-questions summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.catering-questions details a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 840px) {
+  .catering-hero-inner {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+  }
+
+  .catering-art {
+    justify-self: start;
+  }
+
+  .catering-planning {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .catering-planning-intro {
+    grid-column: 1 / -1;
+  }
+
+  .catering-booking-inner,
+  .catering-questions {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .catering-planning,
+  .catering-form-grid,
+  .catering-channel-options {
+    grid-template-columns: 1fr;
+  }
+
+  .catering-planning {
+    gap: .9rem;
+  }
+
+  .catering-step {
+    min-height: 0;
+    padding-top: .4rem;
+  }
+
+  .catering-intro h1 {
+    font-size: clamp(3rem, 11.5vw, 4.6rem);
+  }
+
+  .catering-card {
+    padding: 1rem;
+  }
+}

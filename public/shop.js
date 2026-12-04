@@ -28,6 +28,7 @@ const cartList = select("#cart-list");
 const checkoutPanel = select("#checkout-panel");
 const resultPanel = select("#result-panel");
 const checkoutForm = select("#checkout-form");
+const deliveryZipField = select("#delivery-zip");
 const submitOrder = select("#submit-order");
 const continueOrder = select("#continue-order");
 const menuGrid = select("#menu-grid");
@@ -73,6 +74,9 @@ async function loadLocale() {
   document.documentElement.lang = locale;
   select("#current-language").textContent = locale === "hy" ? "ՀԱՅ" : locale.toUpperCase();
   select(".site-header .brand").href = locale === "en" ? "/" : "/" + locale;
+  for (const link of selectAll("[data-catering-link]")) {
+    link.href = locale === "en" ? "/catering" : "/" + locale + "/catering";
+  }
   for (const link of selectAll("[data-locale]")) {
     if (link.dataset.locale === locale) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -236,6 +240,7 @@ function setFooterLink(id, url) {
 
 function applySettings() {
   const location = [settings.city, settings.state].filter(Boolean).join(", ");
+  const deliveryArea = settings.deliveryArea || location;
   const brand = settings.brand || "Apricot & Lavash";
   for (const brandLabel of selectAll("[data-brand]")) {
     brandLabel.textContent = brand;
@@ -264,9 +269,12 @@ function applySettings() {
   kitchenLocation.hidden = !location;
   select("span", kitchenLocation).textContent = location;
 
-  const footerAddress = select("#footer-address");
-  footerAddress.textContent = [settings.address, location].filter(Boolean).join("\n");
-  footerAddress.hidden = !footerAddress.textContent;
+  const area = select("#menu-delivery-area");
+  select("span", area).textContent = deliveryArea;
+  area.hidden = !deliveryArea;
+  const footerArea = select("#footer-delivery-area");
+  footerArea.textContent = deliveryArea;
+  footerArea.hidden = !deliveryArea;
   const address = settings.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.email) ? settings.email : "";
   const whatsapp = (settings.whatsapp || "").replace(/\D/g, "");
   setFooterLink("#footer-email", address && "mailto:" + address);
@@ -351,7 +359,7 @@ function updateCartNotice() {
   } else if (!canOrder()) {
     notice.textContent = t("Ordering opens when the kitchen adds its contact details.");
   } else {
-    notice.textContent = settings.fulfillment || t("Availability and pickup details are confirmed by the kitchen.");
+    notice.textContent = settings.fulfillment || t("The kitchen confirms availability and delivery details.");
   }
 }
 
@@ -567,6 +575,12 @@ select("#back-to-cart").addEventListener("click", () => {
   continueOrder.focus();
 });
 checkoutForm.addEventListener("change", updateCheckoutNote);
+deliveryZipField.addEventListener("input", () => deliveryZipField.setCustomValidity(""));
+deliveryZipField.addEventListener("invalid", () => {
+  if (deliveryZipField.validity.valueMissing || deliveryZipField.validity.patternMismatch) {
+    deliveryZipField.setCustomValidity(t("Enter a valid US ZIP code."));
+  }
+});
 
 checkoutForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -584,6 +598,8 @@ checkoutForm.addEventListener("submit", async (event) => {
     channel,
     name,
     contact: form.get("contact").trim(),
+    deliveryZip: form.get("deliveryZip").trim(),
+    deliveryDate: form.get("deliveryDate"),
     note: form.get("note").trim(),
   };
   const payload = JSON.stringify(order);

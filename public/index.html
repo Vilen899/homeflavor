@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Apricot & Lavash | Armenian Home Cooking</title>
-  <meta name="description" content="Explore the Apricot &amp; Lavash menu for homemade Armenian food, from grilled khorovats and grape leaf tolma to fresh lahmajun and gata.">
+  <meta name="description" content="Order homemade Armenian food for delivery or request a catering quote for your next gathering from Apricot &amp; Lavash.">
   <meta name="theme-color" content="#f8f2e9">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Apricot &amp; Lavash | Armenian Home Cooking">
-  <meta property="og:description" content="Armenian home cooking for your table. Browse the menu and build an order.">
+  <meta property="og:description" content="Homemade Armenian food for everyday delivery and gatherings. Browse the menu or request a catering quote.">
   <meta name="twitter:card" content="summary_large_image">
   <!-- store-canonical -->
   <!-- store-schema -->
@@ -41,8 +41,8 @@
       </a>
       <nav class="header-nav" aria-label="Main navigation" data-i18n-label="Main navigation">
         <a href="#menu" data-i18n="Menu">Menu</a>
-        <a href="#our-kitchen" data-i18n="Our kitchen">Our kitchen</a>
-        <a href="#how-to-order" data-i18n="How to order">How to order</a>
+        <a href="/catering" data-catering-link data-i18n="Catering">Catering</a>
+        <a href="#how-to-order" data-i18n="Delivery">Delivery</a>
       </nav>
       <div class="header-actions">
         <details class="language-switcher">
@@ -69,10 +69,10 @@
         <div class="hero-copy">
           <p class="eyebrow hero-eyebrow"><span class="motif" aria-hidden="true"></span><span data-i18n="Armenian home cooking">Armenian home cooking</span></p>
           <h1 id="hero-title"><span data-setting="heroTitle"><!-- store-hero-title -->From our kitchen<!-- /store-hero-title --></span> <em data-setting="heroAccent"><!-- store-hero-accent -->to your table.<!-- /store-hero-accent --></em></h1>
-          <p class="hero-description" data-setting="heroDescription"><!-- store-hero-description -->Hand-rolled tolma, bread from the oven, and Armenian favorites made for sharing.<!-- /store-hero-description --></p>
+          <p class="hero-description" data-setting="heroDescription"><!-- store-hero-description -->Homemade Armenian food, delivered. Order everyday favorites or plan a spread for your next gathering.<!-- /store-hero-description --></p>
           <div class="hero-actions">
             <a class="button button-apricot" href="#menu" data-i18n="Explore the menu">Explore the menu</a>
-            <a class="hero-link" href="#how-to-order" data-i18n="How to order">How to order</a>
+            <a class="hero-link" href="/catering" data-catering-link data-i18n="Explore catering">Explore catering</a>
           </div>
         </div>
         <div class="hero-frame">
@@ -91,7 +91,8 @@
             <h2 id="menu-title" data-i18n="On the table">On the table</h2>
           </div>
           <div class="menu-intro-copy">
-            <p class="section-description" data-i18n="Armenian favorites for a little lunch, a family dinner, or a table full of friends.">Armenian favorites for a little lunch, a family dinner, or a table full of friends.</p>
+            <p class="section-description" data-i18n="Home-cooked Armenian favorites for lunch and dinner, delivered by arrangement.">Home-cooked Armenian favorites for lunch and dinner, delivered by arrangement.</p>
+            <p class="delivery-area" id="menu-delivery-area" hidden><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><span></span></p>
             <p class="sample-label" id="sample-label" data-i18n="Sample menu with illustrative photos">Sample menu with illustrative photos</p>
           </div>
         </div>
@@ -147,6 +148,18 @@
       </div>
     </section>
 
+    <section class="catering-section" aria-labelledby="catering-title">
+      <div class="wrap catering-layout">
+        <div class="catering-copy">
+          <p class="eyebrow section-kicker" data-i18n="Catering">Catering</p>
+          <h2 id="catering-title"><span data-i18n="A table">A table</span> <em data-i18n="for a crowd.">for a crowd.</em></h2>
+          <p data-i18n="Planning a party or family gathering? Tell us the date, guest count, and delivery ZIP code for a catering quote.">Planning a party or family gathering? Tell us the date, guest count, and delivery ZIP code for a catering quote.</p>
+          <a class="button button-wine" href="/catering" data-catering-link data-i18n="Explore catering">Explore catering</a>
+        </div>
+        <img class="catering-photo" src="/assets/catering-table.webp" alt="Armenian dishes laid out on a table for a gathering" data-i18n-alt="Armenian dishes laid out on a table for a gathering" width="1440" height="960" loading="lazy">
+      </div>
+    </section>
+
     <section class="kitchen-section" id="our-kitchen" aria-labelledby="kitchen-title">
       <div class="wrap kitchen-layout">
         <div class="kitchen-figure">
@@ -155,7 +168,7 @@
         <div class="kitchen-copy">
           <p class="eyebrow section-kicker" data-i18n="Our kitchen">Our kitchen</p>
           <h2 id="kitchen-title"><span data-setting="storyTitle"><!-- store-story-title -->There’s room<!-- /store-story-title --></span> <em data-setting="storyAccent"><!-- store-story-accent -->at our table.<!-- /store-story-accent --></em></h2>
-          <p class="story-description" data-setting="storyDescription"><!-- store-story-description -->In an Armenian home, there’s always another plate to set out. That feeling is what inspired Apricot &amp; Lavash, a home kitchen cooking Armenian favorites to order.<!-- /store-story-description --></p>
+          <p class="story-description" data-setting="storyDescription"><!-- store-story-description -->In an Armenian home, there’s always another plate to set out. Our home kitchen cooks Armenian favorites for everyday delivery and gatherings.<!-- /store-story-description --></p>
           <p id="kitchen-location" class="location" hidden><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><span></span></p>
           <p lang="hy" class="armenian-signature" title="Enjoy your meal">Անուշ լինի։</p>
         </div>
@@ -165,13 +178,13 @@
     <section class="order-section" id="how-to-order" aria-labelledby="order-title">
       <div class="wrap order-layout">
         <div>
-          <p class="eyebrow order-kicker" data-i18n="How to order">How to order</p>
-          <h2 id="order-title"><span data-i18n="From menu">From menu</span> <em data-i18n="to pickup.">to pickup.</em></h2>
+          <p class="eyebrow order-kicker" data-i18n="How delivery works">How delivery works</p>
+          <h2 id="order-title"><span data-i18n="Dinner,">Dinner,</span> <em data-i18n="delivered.">delivered.</em></h2>
         </div>
         <ol class="order-steps">
           <li><svg class="icon" aria-hidden="true"><use href="#icon-bag"></use></svg><div><strong data-i18n="Pick your dishes">Pick your dishes</strong><span data-i18n="Add what you’d like to your cart and adjust the quantities.">Add what you’d like to your cart and adjust the quantities.</span></div></li>
           <li><svg class="icon" aria-hidden="true"><use href="#icon-chat"></use></svg><div><strong data-i18n="Send your request">Send your request</strong><span data-i18n="Choose WhatsApp, email, or Instagram in your cart, then send the prepared message.">Choose WhatsApp, email, or Instagram in your cart, then send the prepared message.</span></div></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><div><strong data-i18n="Arrange pickup">Arrange pickup</strong><span data-i18n="We’ll confirm availability and agree on a pickup time with you.">We’ll confirm availability and agree on a pickup time with you.</span></div></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><div><strong data-i18n="Confirm delivery">Confirm delivery</strong><span data-i18n="We’ll confirm whether we deliver to your ZIP code, agree on a time, and let you know about any delivery fee.">We’ll confirm whether we deliver to your ZIP code, agree on a time, and let you know about any delivery fee.</span></div></li>
         </ol>
         <a class="button button-apricot" href="#menu" data-i18n="Choose your dishes">Choose your dishes</a>
       </div>
@@ -187,10 +200,11 @@
         </a>
         <p id="footer-tagline">Armenian food, made at home.</p>
       </div>
-      <div class="footer-address" id="footer-address" hidden></div>
+      <div class="footer-delivery-area" id="footer-delivery-area" hidden></div>
       <nav class="footer-links" aria-label="Footer navigation" data-i18n-label="Footer navigation">
         <a href="#menu" data-i18n="Menu">Menu</a>
-        <a href="#how-to-order" data-i18n="Ordering">Ordering</a>
+        <a href="/catering" data-catering-link data-i18n="Catering">Catering</a>
+        <a href="#how-to-order" data-i18n="Delivery">Delivery</a>
         <a id="footer-email" hidden data-i18n="Email">Email</a>
         <a id="footer-whatsapp" hidden target="_blank" rel="noopener noreferrer" data-i18n="WhatsApp">WhatsApp</a>
         <a id="footer-instagram" hidden target="_blank" rel="noopener noreferrer" data-i18n="Instagram">Instagram</a>
@@ -223,7 +237,7 @@
         <div id="cart-list" class="cart-list"></div>
         <div id="cart-summary" class="cart-summary" hidden>
           <div class="subtotal"><span data-i18n="Subtotal">Subtotal</span><strong id="cart-total">$0.00</strong></div>
-          <p data-i18n="Availability and pickup details are confirmed by the kitchen.">Availability and pickup details are confirmed by the kitchen.</p>
+          <p data-i18n="The kitchen confirms availability and delivery details.">The kitchen confirms availability and delivery details.</p>
           <button class="button button-wine full-width" id="continue-order" type="button" data-i18n="Continue to order">Continue to order</button>
         </div>
         <button id="browse-menu" class="button button-wine" type="button" data-i18n="Browse the menu">Browse the menu</button>
@@ -236,7 +250,18 @@
           <input class="field" id="customer-name" name="name" autocomplete="name" required maxlength="100">
           <label class="field-label" for="customer-contact"><span data-i18n="Email or phone">Email or phone</span> <small data-i18n="(optional)">(optional)</small></label>
           <input class="field" id="customer-contact" name="contact" maxlength="160">
-          <label class="field-label" for="order-note"><span data-i18n="Pickup request or note">Pickup request or note</span> <small data-i18n="(optional)">(optional)</small></label>
+          <div class="delivery-fields">
+            <div>
+              <label class="field-label" for="delivery-zip" data-i18n="US delivery ZIP code">US delivery ZIP code</label>
+              <input class="field" id="delivery-zip" name="deliveryZip" autocomplete="postal-code" pattern="[0-9]{5}(-[0-9]{4})?" maxlength="10" required>
+            </div>
+            <div>
+              <label class="field-label" for="delivery-date"><span data-i18n="Preferred delivery date">Preferred delivery date</span> <small data-i18n="(optional)">(optional)</small></label>
+              <input class="field" id="delivery-date" name="deliveryDate" type="date">
+            </div>
+          </div>
+          <p class="delivery-note" data-i18n="We’ll confirm the date and any delivery fee after you send your request.">We’ll confirm the date and any delivery fee after you send your request.</p>
+          <label class="field-label" for="order-note"><span data-i18n="Delivery notes">Delivery notes</span> <small data-i18n="(optional)">(optional)</small></label>
           <textarea class="field" id="order-note" name="note" rows="3" maxlength="600"></textarea>
           <fieldset class="channels">
             <legend data-i18n="How would you like to order?">How would you like to order?</legend>

@@ -42,11 +42,11 @@ function versionPageAssets(assets, page) {
 }
 
 const assets = await collectAssets('public');
-for (const path of ['/index.html', '/admin.html', '/assets/logo.svg']) {
+const pages = ['/index.html', '/catering.html', '/admin.html'];
+for (const path of [...pages, '/assets/logo.svg']) {
   if (!assets[path]) throw new Error('Missing asset: ' + path);
 }
-versionPageAssets(assets, '/index.html');
-versionPageAssets(assets, '/admin.html');
+for (const page of pages) versionPageAssets(assets, page);
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/server', { recursive: true });
