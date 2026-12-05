@@ -486,8 +486,15 @@ async function loadStore() {
     showMenuMessage(t("The current menu couldn’t be loaded. Refresh this page to try again."));
   }
   renderCart();
-  if (firstLoad && location.hash === "#" + readyToCookAnchor) {
-    document.getElementById(readyToCookAnchor)?.scrollIntoView({ behavior: "instant" });
+  const sectionAnchor = location.hash.slice(1);
+  if (firstLoad && [readyToCookAnchor, "family-orders"].includes(sectionAnchor)) {
+    requestAnimationFrame(() => {
+      void document.fonts.ready.then(() => {
+        if (location.hash === "#" + sectionAnchor) {
+          document.getElementById(sectionAnchor)?.scrollIntoView({ behavior: "instant" });
+        }
+      });
+    });
   }
 }
 
