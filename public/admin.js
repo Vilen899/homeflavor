@@ -7,8 +7,8 @@ const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numer
 const calendarDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 const localDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 const statusLabels = { requested: 'Requested', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' };
-const channelLabels = { email: 'Email', whatsapp: 'WhatsApp', instagram: 'Instagram' };
-const orderKindLabels = { delivery: 'Delivery', catering: 'Catering' };
+const channelLabels = { website: 'Website', email: 'Email', whatsapp: 'WhatsApp', instagram: 'Instagram' };
+const orderKindLabels = { delivery: 'Delivery order', family: 'Family order', catering: 'Event order' };
 const deliveryMinimumFields = ['localDeliveryMinimumCents', 'otherDeliveryMinimumCents'];
 const translationLanguages = ['hy', 'ru'];
 const familyPackSizes = [5, 10, 20];
@@ -53,7 +53,7 @@ let photoVersion = 0;
 let photoPreparing = false;
 let savedStorefront = {};
 let savedSettings = {};
-let savedFamilyPackContents = {};
+let savedFamilyPackValues = {};
 let storefrontLanguage = 'en';
 let storefrontDraft = {};
 let storefrontDictionary = {};
@@ -259,14 +259,20 @@ function renderDashboard() {
 
 function renderChannels() {
   const settings = state.settings;
-  $('#channel-list').innerHTML = Object.entries(channelLabels).map(([key, label]) => {
-    const status = settings[key] ? ['Ready', 'available'] : settings.previewOrders ? ['Test', 'test'] : ['Needs contact', 'unavailable'];
+  const channels = Object.entries(channelLabels).filter(([key]) => key !== 'website' || settings.websiteOrders);
+  $('#channel-list').innerHTML = channels.map(([key, label]) => {
+    const configured = key === 'website' ? settings.websiteOrders : settings[key];
+    const preview = settings.previewOrders && (key === 'website' || !configured);
+    let status = ['Ready', 'available'];
+    if (!configured && !preview) status = ['Needs contact', 'unavailable'];
+    else if (settings.ordersPaused) status = ['Paused', 'unavailable'];
+    else if (preview) status = ['Test', 'test'];
     return '<li><strong>' + label + '</strong><span class="pill ' + status[1] + '">' + status[0] + '</span></li>';
   }).join('');
   const help = $('#channel-help');
   if (settings.ordersPaused) help.textContent = 'New order requests are paused. Resume them in Settings.';
-  else if (settings.previewOrders) help.textContent = 'Channels without a recipient accept test orders. Test orders stay out of your sales totals.';
-  else help.textContent = 'Customers can request orders through any channel marked Ready.';
+  else if (settings.previewOrders) help.textContent = 'Channels marked Test save practice requests in your inbox. Sales totals exclude test requests.';
+  else help.textContent = 'Website orders go directly to your Orders inbox.';
 }
 
 function renderStats() {
@@ -281,7 +287,7 @@ function renderStats() {
     ['Confirmed sales', formatMoney(stats.confirmedCents), 'Confirmed and completed', 'dollar'],
   ];
   if (Number.isInteger(stats.cateringRequests)) {
-    cards.splice(3, 0, ['Catering requests', count.format(stats.cateringRequests), 'Last ' + days + ' days', 'orders']);
+    cards.splice(3, 0, ['Event requests', count.format(stats.cateringRequests), 'Last ' + days + ' days', 'orders']);
   }
   $('#metrics').innerHTML = cards.map(([title, value, caption, symbol]) =>
     '<article class="metric"><div class="metric-head"><span>' + title + '</span>' + icon(symbol) +
@@ -352,11 +358,14 @@ function orderNumber(order) {
 }
 
 function orderKind(order) {
-  return order.kind === 'catering' ? 'catering' : 'delivery';
+  if (order.kind === 'catering') return 'catering';
+  const family = (order.items || []).some(item =>
+    familyPackSizes.includes(item.familyPackSize ?? item.size) || /^family-pack-(5|10|20)$/.test(item.id ?? ''));
+  return family ? 'family' : 'delivery';
 }
 
 function orderAmount(order) {
-  if (orderKind(order) === 'delivery') return formatMoney(order.totalCents);
+  if (order.kind !== 'catering') return formatMoney(order.totalCents);
   if (Number.isInteger(order.quoteCents)) return '<span class="amount-label">Quote</span> ' + formatMoney(order.quoteCents);
   return '<span class="amount-label">Quote requested</span>';
 }
@@ -381,7 +390,7 @@ function orderTable(orders, empty) {
 }
 
 function renderOrders() {
-  $('#recent-orders').innerHTML = orderTable(state.orders.slice(0, 5), 'New delivery and catering requests will appear here.');
+  $('#recent-orders').innerHTML = orderTable(state.orders.slice(0, 5), 'New orders and event requests will appear here.');
   filterOrders();
 }
 
@@ -393,7 +402,7 @@ function filterOrders() {
     (!status || order.status === status) &&
     [orderNumber(order), order.name, order.contact, order.deliveryCity, order.deliveryZip, order.occasion, channelLabels[order.channel]]
       .some(value => String(value ?? '').toLowerCase().includes(query)));
-  $('#order-list').innerHTML = orderTable(matching, state.orders.length ? 'No requests match these filters.' : 'There are no delivery or catering requests yet.');
+  $('#order-list').innerHTML = orderTable(matching, state.orders.length ? 'No requests match these filters.' : 'There are no requests yet.');
 }
 
 for (const button of $$('[data-order-kind]')) {
@@ -409,33 +418,37 @@ $('#order-status').addEventListener('change', filterOrders);
 
 function showOrder(order) {
   activeOrder = order;
-  const catering = orderKind(order) === 'catering';
-  const type = catering ? 'Catering request' : 'Delivery order';
+  const kind = orderKind(order);
+  const event = kind === 'catering';
+  const type = orderKindLabels[kind];
   $('#order-dialog-title').textContent = type + ' ' + orderNumber(order);
   const preview = order.preview
     ? '<p class="notice">Test request, excluded from sales totals.</p>'
     : '<p class="field-help">Confirm the request here after you agree on the details with the customer.</p>';
   const meta = [['Customer', order.name || 'Guest'], ['Contact', order.contact || '—'],
-    ['Received', orderDate(order.createdAt)], ['Contact channel', channelLabels[order.channel] || 'Storefront']];
+    ['Received', orderDate(order.createdAt)], ['Order channel', channelLabels[order.channel] || 'Storefront']];
   if (order.deliveryCity) meta.push(['Delivery city', order.deliveryCity]);
   if (order.deliveryZip) meta.push(['Delivery ZIP code', order.deliveryZip]);
   if (order.deliveryDate) {
     const day = new Date(order.deliveryDate);
-    meta.push([catering ? 'Event date' : 'Requested delivery date',
+    meta.push([event ? 'Event date' : 'Requested delivery date',
       Number.isFinite(day.valueOf()) ? calendarDate.format(day) : order.deliveryDate]);
   }
   if (Number.isInteger(order.guests)) meta.push(['Guests', count.format(order.guests)]);
   if (order.occasion) meta.push(['Occasion', order.occasion]);
-  const lines = (order.items || []).map(item => '<li><span>' + count.format(item.quantity) + ' × ' +
-    text(item.name) + '</span><span>' + formatMoney(item.quantity * item.priceCents) + '</span></li>').join('');
-  const summary = catering ? '' : '<ul class="order-items">' + lines + '</ul><div class="order-total"><span>Order total</span><strong>' +
+  const lines = (order.items || []).map(item => {
+    const bundle = item.included ? '<p class="order-line-included">' + text(item.included) + '</p>' : '';
+    return '<li><div>' + count.format(item.quantity) + ' × ' + text(item.name) + bundle +
+      '</div><span>' + formatMoney(item.quantity * item.priceCents) + '</span></li>';
+  }).join('');
+  const summary = event ? '' : '<ul class="order-items">' + lines + '</ul><div class="order-total"><span>Order total</span><strong>' +
     formatMoney(order.totalCents) + '</strong></div>';
   $('#order-details').innerHTML = preview + '<dl class="order-meta">' + meta.map(([name, value]) =>
     '<div><dt>' + name + '</dt><dd>' + text(value) + '</dd></div>').join('') +
     '</dl>' + (order.note ? '<p class="order-note">' + text(order.note) + '</p>' : '') + summary;
-  $('#catering-quote').hidden = !catering;
+  $('#event-quote').hidden = !event;
   const quote = orderForm.elements.quote;
-  quote.disabled = !catering;
+  quote.disabled = !event;
   quote.value = Number.isInteger(order.quoteCents) ? (order.quoteCents / 100).toFixed(2) : '';
   orderForm.elements.status.value = order.status;
   notice($('#order-error'));
@@ -926,19 +939,22 @@ storefrontForm.addEventListener('submit', async event => {
   }
 });
 
-function familyPackField(size, language) {
-  return familyPackForm.elements['pack' + size + language];
+function familyPackField(size, suffix) {
+  return familyPackForm.elements['pack' + size + suffix];
 }
 
 function renderFamilyPacks() {
   const packs = state.settings.familyPacks || [];
   for (const size of familyPackSizes) {
     const pack = packs.find(value => value.size === size);
+    const price = familyPackField(size, 'price');
+    price.value = Number.isInteger(pack?.priceCents) ? (pack.priceCents / 100).toFixed(2) : '';
+    savedFamilyPackValues[price.name] = pack?.priceCents;
     for (const language of familyPackLanguages) {
       const field = familyPackField(size, language);
       const contents = language === 'en' ? pack?.included : pack?.translations?.[language]?.included;
       field.value = contents ?? '';
-      savedFamilyPackContents[field.name] = field.value;
+      savedFamilyPackValues[field.name] = field.value;
     }
   }
   notice($('#family-pack-status'));
@@ -948,10 +964,13 @@ function changedFamilyPacks() {
   const changes = [];
   for (const size of familyPackSizes) {
     const pack = { size };
+    const price = familyPackField(size, 'price');
+    const priceCents = Math.round(price.valueAsNumber * 100);
+    if (priceCents !== savedFamilyPackValues[price.name]) pack.priceCents = priceCents;
     for (const language of familyPackLanguages) {
       const field = familyPackField(size, language);
       const included = field.value.trim();
-      if (included === savedFamilyPackContents[field.name]) continue;
+      if (included === savedFamilyPackValues[field.name]) continue;
       if (language === 'en') {
         pack.included = included;
       } else {
@@ -974,7 +993,7 @@ familyPackForm.addEventListener('submit', async event => {
     return;
   }
   markBusy(familyPackForm, true);
-  const fields = $$('textarea', familyPackForm);
+  const fields = $$('input,textarea', familyPackForm);
   for (const field of fields) field.disabled = true;
   try {
     const { settings } = await api('settings', 'PUT', { familyPacks });

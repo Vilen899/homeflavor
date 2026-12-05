@@ -1,4 +1,16 @@
-const FAMILY_PACK_SIZES = [5, 10, 20]
+const FAMILY_PACK_PRICES = { 5: 11900, 10: 21900, 20: 41900 }
+const FAMILY_PACK_SIZES = Object.keys(FAMILY_PACK_PRICES).map(Number)
+const FAMILY_PACK_NAME = 'Family Pack for {size}'
+const FAMILY_PACK_CONTENTS = 'A charcoal-grilled shish kebab assortment, cheese khachapuri, cooked khinkali, a selection of salads and homemade bread, portioned for {size} guests.'
+const DEFAULT_FAMILY_PACKS = FAMILY_PACK_SIZES.map((size) => ({
+  id: `family-pack-${size}`,
+  size,
+  name: interpolate(FAMILY_PACK_NAME, { size }),
+  included: interpolate(FAMILY_PACK_CONTENTS, { size }),
+  priceCents: FAMILY_PACK_PRICES[size],
+  available: true,
+  translations: {},
+}))
 
 import { STARTER_MENU } from './homeflavor-menu.js'
 
@@ -29,7 +41,7 @@ const DEFAULT_SETTINGS = {
   storyAccent: 'at our table.',
   storyDescription: 'In an Armenian home, there’s always another plate to set out. Our home kitchen cooks Armenian favorites for everyday delivery and gatherings.',
   storyImage: '/assets/story.webp',
-  familyPacks: FAMILY_PACK_SIZES.map((size) => ({ size, included: '', translations: {} })),
+  familyPacks: DEFAULT_FAMILY_PACKS,
   translations: {},
 }
 
@@ -40,7 +52,7 @@ const LEGACY_SETTINGS = {
   storyDescription: 'In an Armenian home, there’s always another plate to set out. That feeling is what inspired Apricot & Lavash, a home kitchen cooking Armenian favorites to order.',
 }
 
-const CHANNELS = ['email', 'whatsapp', 'instagram']
+const CHANNELS = ['email', 'whatsapp', 'instagram', 'website']
 const STATUSES = ['requested', 'confirmed', 'completed', 'cancelled']
 const COOKIE = 'apricot_admin'
 const SECOND = 1000
@@ -185,7 +197,23 @@ function decodeSettings(row) {
   for (const [key, legacyValue] of Object.entries(LEGACY_SETTINGS)) {
     if (settings[key] === legacyValue) settings[key] = DEFAULT_SETTINGS[key]
   }
+  settings.familyPacks = readFamilyPacks(settings.familyPacks)
   return settings
+}
+
+function readFamilyPacks(packs) {
+  return DEFAULT_FAMILY_PACKS.map((standard) => {
+    const saved = Array.isArray(packs) && packs.find((pack) => pack?.size === standard.size)
+    if (!saved) return standard
+    const hasPrice = Object.hasOwn(saved, 'priceCents')
+    return {
+      ...standard,
+      priceCents: hasPrice ? saved.priceCents : standard.priceCents,
+      available: saved.available ?? standard.available,
+      included: (hasPrice || saved.included) ? saved.included ?? standard.included : standard.included,
+      translations: saved.translations || {},
+    }
+  })
 }
 
 async function readSettings(db) {
@@ -218,6 +246,7 @@ function presentedSettings(settings, env, forAdmin = false) {
     heroImage: storefrontImageUrl(settings, 'heroImage'),
     storyImage: storefrontImageUrl(settings, 'storyImage'),
     previewOrders: isPreview(env),
+    websiteOrders: true,
   }
 }
 
@@ -252,6 +281,16 @@ function localizeFields(source, defaults, dictionary, language, fields) {
   return localized
 }
 
+function localizeFamilyPack(pack, language, dictionary) {
+  const standard = DEFAULT_FAMILY_PACKS.find((entry) => entry.size === pack.size)
+  const copy = dictionary.familyPacks
+  const translated = copy?.included ? { included: interpolate(copy.included, { size: pack.size }) } : null
+  return {
+    ...localizeFields(pack, standard, translated, language, ['included']),
+    name: interpolate(copy?.name || FAMILY_PACK_NAME, { size: pack.size }),
+  }
+}
+
 function localizeStore({ settings, items }, language, dictionary) {
   const localizedSettings = localizeFields(
     settings, DEFAULT_SETTINGS, dictionary.settings, language,
@@ -260,7 +299,7 @@ function localizeStore({ settings, items }, language, dictionary) {
   return {
     settings: {
       ...localizedSettings,
-      familyPacks: settings.familyPacks.map((pack) => localizeFields(pack, null, null, language, ['included'])),
+      familyPacks: settings.familyPacks.map((pack) => localizeFamilyPack(pack, language, dictionary)),
     },
     items: items.map((item) => localizeFields(
       item,
@@ -350,9 +389,15 @@ function validateFamilyPacks(data, current) {
       throw invalid('Use each family pack size only once.')
     }
     const existing = previous.get(pack.size)
+    const available = Object.hasOwn(pack, 'available') ? pack.available : existing.available
+    if (typeof available !== 'boolean') throw invalid('Family pack availability must be a checkbox.')
     edits.set(pack.size, {
-      size: pack.size,
+      ...existing,
       included: Object.hasOwn(pack, 'included') ? boundedText(pack.included, 'What is included', 700) : existing.included,
+      priceCents: Object.hasOwn(pack, 'priceCents')
+        ? integer(pack.priceCents, 'Family pack price in cents', 1, 1_000_000)
+        : existing.priceCents,
+      available,
       translations: validateTranslations(pack.translations, existing.translations, INCLUDED_TRANSLATION_LIMITS),
     })
   }
@@ -556,7 +601,10 @@ function orderResponse(row, copy = {}) {
     if (order.occasion) lines.push(interpolate(copy.occasion || 'Occasion: {occasion}', order))
   } else {
     lines.push(
-      ...order.items.map((item) => `${item.quantity} × ${item.messageName || item.name} — ${USD.format(item.priceCents * item.quantity / 100)}`),
+      ...order.items.flatMap((item) => {
+        const line = `${item.quantity} × ${item.messageName || item.name} — ${USD.format(item.priceCents * item.quantity / 100)}`
+        return item.included ? [line, `  ${item.messageIncluded || item.included}`] : [line]
+      }),
       '',
       interpolate(copy.total || 'Total: {total}', { total: USD.format(order.totalCents / 100) }),
     )
@@ -578,7 +626,7 @@ function orderResponse(row, copy = {}) {
   }
   const message = lines.join('\n')
   let url = null
-  if (!order.preview) {
+  if (!order.preview && order.channel !== 'website') {
     if (order.channel === 'email') {
       const address = encodeURIComponent(row.recipient).replace('%40', '@')
       const subjectTemplate = catering ? copy.cateringSubject || 'Catering estimate request {number}' : copy.subject || 'Order request {number}'
@@ -610,7 +658,7 @@ function normalizeOrder(data, kind) {
     }
   }
   const contact = boundedText(data.contact, 'Contact details', 160)
-  if (catering) {
+  if (catering || data.channel === 'website') {
     const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)
     const phone = /^\+?\d{7,15}$/.test(contact.replace(/[\s().-]/g, ''))
     if (!email && !phone) throw invalid('Enter a valid email address or phone number.')
@@ -654,13 +702,36 @@ function normalizeOrder(data, kind) {
   }
 }
 
-async function resolveDishPrices(db, selection, language, dictionary) {
-  const placeholders = selection.map(() => '?').join(', ')
-  const { results } = await db.prepare(
-    `SELECT id, name, price_cents, price_pending, translations FROM menu_items WHERE available = 1 AND id IN (${placeholders})`,
-  ).bind(...selection.map(([id]) => id)).all()
+function familyPackLine(pack, quantity, language, dictionary) {
+  if (!pack.available || !Number.isInteger(pack.priceCents) || pack.priceCents < 1 || pack.priceCents > 1_000_000) {
+    throw new HttpError(409, 'A family pack in your cart is no longer available. Check the menu and try again.')
+  }
+  const localized = localizeFamilyPack(pack, language, dictionary)
+  return {
+    id: pack.id,
+    name: pack.name,
+    priceCents: pack.priceCents,
+    quantity,
+    size: pack.size,
+    included: pack.included,
+    ...(localized.name !== pack.name ? { messageName: localized.name } : {}),
+    ...(localized.included !== pack.included ? { messageIncluded: localized.included } : {}),
+  }
+}
+
+async function resolveDishPrices(db, selection, settings, language, dictionary) {
+  const packs = new Map(settings.familyPacks.map((pack) => [pack.id, pack]))
+  const dishIds = selection.map(([id]) => id).filter((id) => !packs.has(id))
+  const placeholders = dishIds.map(() => '?').join(', ')
+  const { results } = dishIds.length
+    ? await db.prepare(
+      `SELECT id, name, price_cents, price_pending, translations FROM menu_items WHERE available = 1 AND id IN (${placeholders})`,
+    ).bind(...dishIds).all()
+    : { results: [] }
   const dishes = new Map(results.map((item) => [item.id, item]))
   return selection.map(([id, quantity]) => {
+    const pack = packs.get(id)
+    if (pack) return familyPackLine(pack, quantity, language, dictionary)
     const item = dishes.get(id)
     if (!item) throw new HttpError(409, 'A dish is no longer available. Check the menu and try again.')
     if (item.price_pending) {
@@ -704,12 +775,13 @@ async function submitOrder(request, env, db, kind) {
   const paused = () => new HttpError(409, 'The kitchen has paused new orders. Please check back soon.')
   if (settings.ordersPaused) throw paused()
   if (kind === 'delivery' && !city) throw invalid('Enter your delivery city.')
-  const recipient = settings[data.channel]
-  const preview = !recipient && isPreview(env)
-  if (!recipient && !preview) {
+  const website = data.channel === 'website'
+  const recipient = website ? '' : settings[data.channel]
+  const preview = (website || !recipient) && isPreview(env)
+  if (!website && !recipient && !preview) {
     throw new HttpError(409, 'This ordering channel is not set up. Choose another available option.')
   }
-  const items = data.selection ? await resolveDishPrices(db, data.selection, language, dictionary) : []
+  const items = data.selection ? await resolveDishPrices(db, data.selection, settings, language, dictionary) : []
   const total = items.reduce((sum, item) => sum + item.priceCents * item.quantity, 0)
   if (kind === 'delivery') {
     const localCity = settings.deliveryCities.find((entry) => deliveryCityKey(entry) === deliveryCityKey(city))
@@ -994,8 +1066,8 @@ async function handleApi(request, env, path) {
     return json(localizeStore(store, language, dictionary))
   }
   if (path === '/api/visit' && method === 'POST') return recordVisit(request, requireDb(env))
-  if (method === 'POST' && (path === '/api/orders' || path === '/api/catering')) {
-    return submitOrder(request, env, requireDb(env), path === '/api/catering' ? 'catering' : 'delivery')
+  if (method === 'POST' && (path === '/api/orders' || path === '/api/catering' || path === '/api/events')) {
+    return submitOrder(request, env, requireDb(env), path === '/api/orders' ? 'delivery' : 'catering')
   }
   if (path === '/api/admin/login' && method === 'POST') return login(request, env, requireDb(env))
   if (path === '/api/admin/logout' && method === 'POST') {
@@ -1025,7 +1097,7 @@ const escapeMarkup = (value) => String(value).replace(/[&<>"']/g, (symbol) => ({
 
 function localePath(language, family = 'home') {
   const prefix = language === 'en' ? '' : `/${language}`
-  return (prefix + (family === 'catering' ? '/catering' : '')) || '/'
+  return (prefix + (family === 'events' ? '/events' : '')) || '/'
 }
 
 function canonicalUrl(settings, env, language = 'en', family = 'home') {
@@ -1045,6 +1117,10 @@ function deliveryArea(settings) {
 }
 
 const READY_TO_COOK_CATEGORY = 'Ready to Cook'
+
+function publicCategoryName(category, dictionary) {
+  return dictionary.categories?.[category] || (category === 'Sides' ? 'Salads' : category)
+}
 
 function menuGroups(items) {
   const groups = new Map(['Mains', 'Bakery & Desserts', 'Breads', 'Sides', READY_TO_COOK_CATEGORY].map((category) => [category, []]))
@@ -1079,7 +1155,7 @@ function kitchenSchema(settings, items, canonical, language, dictionary, family)
       inLanguage: language,
       hasMenuSection: menuGroups(items).map(([category, dishes]) => ({
         '@type': 'MenuSection',
-        name: dictionary.categories?.[category] || category,
+        name: publicCategoryName(category, dictionary),
         hasMenuItem: dishes.map((item) => {
           const dish = { '@type': 'MenuItem', name: item.name, description: item.description }
           if (!item.pricePending) {
@@ -1091,6 +1167,20 @@ function kitchenSchema(settings, items, canonical, language, dictionary, family)
           return dish
         }),
       })),
+    }
+    const availablePacks = settings.familyPacks.filter((pack) => pack.available)
+    if (availablePacks.length) {
+      kitchen.hasMenu.hasMenuSection.push({
+        '@type': 'MenuSection',
+        name: dictionary.ui?.['Family orders'] || 'Family orders',
+        url: `${canonical}#family-orders`,
+        hasMenuItem: availablePacks.map((pack) => ({
+          '@type': 'MenuItem',
+          name: pack.name,
+          ...(pack.included ? { description: pack.included } : {}),
+          offers: { '@type': 'Offer', price: (pack.priceCents / 100).toFixed(2), priceCurrency: 'USD' },
+        })),
+      })
     }
   }
   if (sameAs.length) kitchen.sameAs = sameAs
@@ -1108,8 +1198,8 @@ function kitchenSchema(settings, items, canonical, language, dictionary, family)
     url: origin + localePath(language, page),
     areaServed,
   })
-  const catering = service('catering', dictionary.seo?.cateringService || 'Armenian event catering', 'catering')
-  const graph = [kitchen, catering]
+  const events = service('events', dictionary.seo?.cateringService || 'Armenian food for events', 'events')
+  const graph = [kitchen, events]
   if (family === 'home') {
     graph.push(service('delivery', dictionary.seo?.deliveryService || 'Armenian food delivery', 'home'))
   }
@@ -1157,12 +1247,33 @@ function menuMarkup(items, dictionary) {
   }
   return menuGroups(items).map(([category, dishes], index) => {
     const headingId = 'menu-category-' + (index + 1)
-    const label = escapeMarkup(dictionary.categories?.[category] || category)
+    const label = escapeMarkup(publicCategoryName(category, dictionary))
     const anchor = category === READY_TO_COOK_CATEGORY ? ' id="ready-to-cook"' : ''
     return `<section class="menu-group"${anchor} data-category="${escapeMarkup(category)}" aria-labelledby="${headingId}">
       <h3 class="menu-group-title" id="${headingId}">${label}</h3>
       <div class="menu-grid">${dishes.map((item) => menuCardMarkup(item, category, ui)).join('\n')}</div>
     </section>`
+  }).join('\n')
+}
+
+function homeFamilyPackMarkup(packs, dictionary) {
+  const ui = dictionary.ui || {}
+  if (!packs?.length) {
+    const notice = ui['The family packs will be updated soon.'] || 'The family packs will be updated soon.'
+    return `<p class="family-pack-notice">${escapeMarkup(notice)}</p>`
+  }
+  return packs.map((pack) => {
+    const name = escapeMarkup(pack.name)
+    const label = escapeMarkup(interpolate(ui['Add {name} to cart'] || 'Add {name} to cart', { name: pack.name }))
+    const includes = interpolate(ui['Includes {items}'] || 'Includes {items}', { items: pack.included })
+    const add = pack.available
+      ? `<button type="button" class="add-button" data-add="${escapeMarkup(pack.id)}" aria-label="${label}">${iconMarkup('plus')}</button>`
+      : `<span class="price-pending">${escapeMarkup(ui.Unavailable || 'Unavailable')}</span>`
+    return `<article class="family-pack-card" data-id="${escapeMarkup(pack.id)}" data-size="${pack.size}" data-price="${pack.priceCents}" data-included="${escapeMarkup(pack.included)}"${pack.available ? '' : ' data-unavailable'}>
+      <h3 class="family-pack-name">${name}</h3>
+      ${pack.included ? `<p class="family-pack-included">${escapeMarkup(includes)}</p>` : ''}
+      <div class="card-bottom"><span class="price">${MENU_USD.format(pack.priceCents / 100)}</span>${add}</div>
+    </article>`
   }).join('\n')
 }
 
@@ -1235,8 +1346,8 @@ function localizeMarkup(template, language, dictionary, family) {
         .replace(/href="[^"]*"/, () => `href="${localePath(locale, family)}"`)
       return locale === language ? cleaned.replace(/>$/, ' aria-current="page">') : cleaned
     })
-    .replace(/<a\b[^>]*\bdata-catering-link\b[^>]*>/g, (tag) =>
-      tag.replace(/href="[^"?#]*([?#][^"]*)?"/, (_, suffix = '') => `href="${localePath(language, 'catering')}${suffix}"`),
+    .replace(/<a\b[^>]*\bdata-(?:event|catering)-link\b[^>]*>/g, (tag) =>
+      tag.replace(/href="[^"?#]*([?#][^"]*)?"/, (_, suffix = '') => `href="${localePath(language, 'events')}${suffix}"`),
     )
     .replace(/<a\b[^>]*\bdata-home-link\b[^>]*>/g, (tag) =>
       tag.replace(/href="[^"?#]*([?#][^"]*)?"/, (_, suffix = '') => `href="${localePath(language)}${suffix}"`),
@@ -1245,22 +1356,22 @@ function localizeMarkup(template, language, dictionary, family) {
 }
 
 function seoHtml(template, settings, items, canonical, origin, language, dictionary, family) {
-  const catering = family === 'catering'
+  const events = family === 'events'
   const area = [settings.city, settings.state].filter(Boolean).join(', ')
   const seo = dictionary.seo || {}
-  const titleKey = catering ? 'cateringTitle' : 'title'
-  const descriptionKey = catering ? 'cateringDescription' : 'description'
+  const titleKey = events ? 'cateringTitle' : 'title'
+  const descriptionKey = events ? 'cateringDescription' : 'description'
   const location = area ? ' in {location}' : ''
   const title = interpolate(
     seo[titleKey + (area ? 'WithLocation' : '')] ||
-      (catering ? `{brand} | Armenian Catering${location}` : `{brand} | Armenian Food Delivery and Catering${location}`),
+      (events ? `{brand} | Order Armenian Food for Your Event${location}` : `{brand} | Armenian Food Delivery and Event Orders${location}`),
     { brand: settings.brand, location: area },
   )
   const description = interpolate(
     seo[descriptionKey + (area ? 'WithLocation' : '')] ||
-      (catering
-        ? `Request an Armenian catering quote from {brand}${location} for a party, family gathering or group event.`
-        : `Order homemade Armenian food for delivery from {brand}${location}, or request catering for your next party or gathering.`),
+      (events
+        ? `Request homemade Armenian food from {brand}${location} for a party, family gathering or group event.`
+        : `Order homemade Armenian food for delivery from {brand}${location}, or request a quote for your next event.`),
     { brand: settings.brand, location: area },
   )
   const canonicalMarkup = canonical
@@ -1270,8 +1381,8 @@ function seoHtml(template, settings, items, canonical, origin, language, diction
       `<meta property="og:url" content="${escapeMarkup(canonical)}">`,
     ].join('\n')
     : '<meta name="robots" content="noindex, nofollow">'
-  const image = escapeMarkup(new URL(catering ? '/assets/catering-table.webp' : settings.heroImage, canonical || origin).href)
-  const imageAlt = catering
+  const image = escapeMarkup(new URL(events ? '/assets/catering-table.webp' : settings.heroImage, canonical || origin).href)
+  const imageAlt = events
     ? seo.cateringImageAlt || 'Armenian dishes laid out on a table for a gathering'
     : storefrontImageAlt(settings, 'heroImage', seo)
   const shareMarkup = [
@@ -1289,10 +1400,7 @@ function seoHtml(template, settings, items, canonical, origin, language, diction
     .replace('<!-- store-canonical -->', () => `${canonicalMarkup}\n${shareMarkup}`)
     .replace('<!-- store-schema -->', () => canonical ? kitchenSchema(settings, items, canonical, language, dictionary, family) : '')
     .replace(/<!-- store-menu-start -->[\s\S]*?<!-- store-menu-end -->/, () => menuMarkup(items, dictionary))
-    .replace(/<!-- family-pack-(5|10|20) -->[\s\S]*?<!-- \/family-pack-\1 -->/g, (markup, size) => {
-      const included = settings.familyPacks?.find(pack => pack.size === Number(size))?.included
-      return included ? escapeMarkup(included) : markup
-    })
+    .replace(/<!-- store-family-start -->[\s\S]*?<!-- store-family-end -->/, () => homeFamilyPackMarkup(settings.familyPacks, dictionary))
 }
 
 function plain(body, contentType = 'text/plain; charset=utf-8', status = 200) {
@@ -1342,6 +1450,14 @@ async function serveStorefrontImage(request, env, section) {
 async function handlePage(request, env, path) {
   const head = request.method === 'HEAD'
   if (request.method !== 'GET' && !head) return plain('Method not allowed.', undefined, 405)
+  const legacyEventRoute = path.match(/^\/(?:(hy|ru)\/)?catering(?:\/|\.html)?$/)
+  if (legacyEventRoute) {
+    const destination = localePath(normalizeLanguage(legacyEventRoute[1]), 'events')
+    return new Response(null, {
+      status: 308,
+      headers: { Location: destination + new URL(request.url).search },
+    })
+  }
   const storefrontImage = path.match(/^\/media\/storefront\/(hero|story)$/)
   if (storefrontImage) return serveStorefrontImage(request, env, storefrontImage[1])
   if (path === '/robots.txt' || path === '/sitemap.xml') {
@@ -1353,7 +1469,7 @@ async function handlePage(request, env, path) {
         : 'User-agent: *\nDisallow: /\n')
     }
     if (!canonical) return plain(head ? null : 'Sitemap unavailable.', undefined, 404)
-    const entries = ['home', 'catering'].map((family) => {
+    const entries = ['home', 'events'].map((family) => {
       const alternates = languageAlternates(canonical, family)
       const links = alternates.map(([locale, url]) =>
         `<xhtml:link rel="alternate" hreflang="${locale}" href="${escapeMarkup(url)}"/>`,
@@ -1372,11 +1488,11 @@ async function handlePage(request, env, path) {
     return withRobots(page, head ? null : page.body)
   }
   const homeRoute = path.match(/^\/(?:(hy|ru)\/?|index\.html)?$/)
-  const cateringRoute = path.match(/^\/(?:(hy|ru)\/)?catering(?:\/|\.html)?$/)
-  const pageRoute = cateringRoute || homeRoute
+  const eventRoute = path.match(/^\/(?:(hy|ru)\/)?events\/?$/)
+  const pageRoute = eventRoute || homeRoute
   if (pageRoute) {
-    const family = cateringRoute ? 'catering' : 'home'
-    const page = await fetchAsset(request, env, cateringRoute ? '/catering.html' : '/index.html')
+    const family = eventRoute ? 'events' : 'home'
+    const page = await fetchAsset(request, env, eventRoute ? '/catering.html' : '/index.html')
     if (!page.ok) return page
     const language = normalizeLanguage(pageRoute[1])
     const [store, dictionary] = await Promise.all([

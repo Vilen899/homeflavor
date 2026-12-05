@@ -112,7 +112,7 @@ td:last-child, th:last-child { text-align: right; }
 .pill.test { color: #694921; background: #fbefdc; }
 .empty { padding: 1.6rem 1.2rem; color: var(--muted); }
 .pane-help { margin: .2rem 1.2rem 1rem; color: var(--muted); font-size: .84rem; }
-.channel-list { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .65rem; margin: .9rem 1.2rem .8rem; padding: 0; list-style: none; }
+.channel-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem),1fr)); gap: .65rem; margin: .9rem 1.2rem .8rem; padding: 0; list-style: none; }
 .channel-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .45rem; font-size: .9rem; }
 .channel-list strong { font-weight: 650; }
 .toolbar { display: flex; justify-content: space-between; gap: .75rem; padding: .9rem 1.2rem; border-bottom: 1px solid var(--line); }
@@ -143,6 +143,7 @@ td:last-child, th:last-child { text-align: right; }
 .family-pack-form { display: grid; gap: .85rem; padding: 1rem 1.2rem 1.2rem; }
 .family-pack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; gap: .8rem; }
 .family-pack-grid fieldset { min-width: 0; margin: 0; padding: .65rem .8rem .8rem; border: 1px solid var(--line); border-radius: .45rem; }
+.family-pack-grid fieldset > label + label { margin-top: .55rem; }
 .family-pack-grid legend { padding: 0 .22rem; font: 400 1.32rem/1.2 var(--serif); }
 .family-pack-grid .translation-details { margin-top: .6rem; }
 .pack-languages { display: grid; gap: .55rem; margin-top: .65rem; }
@@ -220,8 +221,9 @@ dialog::backdrop { background: #2a172bb2; }
 .order-note { margin-bottom: .85rem; padding: .6rem .75rem; background: var(--cream); border-radius: .4rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; }
 .order-items { padding: .55rem 0; margin: .75rem 0; border-block: 1px solid var(--line); list-style: none; }
 .order-items li, .order-total { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; padding: .27rem 0; }
-.order-items li span:first-child { overflow-wrap: anywhere; }
-.order-items li span:last-child, .order-total strong { white-space: nowrap; }
+.order-items li > div { min-width: 0; overflow-wrap: anywhere; }
+.order-items li > span, .order-total strong { white-space: nowrap; }
+.order-line-included { margin-top: .25rem; color: var(--muted); font-size: .84rem; white-space: pre-line; }
 .order-total { margin-bottom: .85rem; }
 .quote-field { margin-top: .85rem; }
 

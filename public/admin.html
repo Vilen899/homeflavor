@@ -98,13 +98,14 @@
 
       <div class="page" id="view-orders" hidden>
         <header class="page-header">
-          <div><h1 tabindex="-1">Orders</h1><p>Manage delivery orders and catering requests.</p></div>
+          <div><h1 tabindex="-1">Orders</h1><p>Manage delivery, family and event orders.</p></div>
         </header>
         <section class="panel">
           <div class="request-tabs" role="group" aria-label="Request type">
             <button type="button" data-order-kind="" aria-pressed="true">All requests</button>
-            <button type="button" data-order-kind="delivery" aria-pressed="false">Delivery</button>
-            <button type="button" data-order-kind="catering" aria-pressed="false">Catering</button>
+            <button type="button" data-order-kind="delivery" aria-pressed="false">Menu orders</button>
+            <button type="button" data-order-kind="family" aria-pressed="false">Family orders</button>
+            <button type="button" data-order-kind="catering" aria-pressed="false">Event orders</button>
           </div>
           <div class="toolbar">
             <label class="search"><svg aria-hidden="true"><use href="#icon-search"/></svg><input type="search" id="order-query" aria-label="Search requests" placeholder="Search requests"></label>
@@ -127,6 +128,7 @@
             <div class="family-pack-grid">
               <fieldset>
                 <legend>Pack for 5</legend>
+                <label>Price in USD<input required type="number" name="pack5price" min="0.01" max="10000" step="0.01" inputmode="decimal"></label>
                 <label>What’s included<textarea name="pack5en" rows="4" maxlength="700"></textarea></label>
                 <details class="translation-details">
                   <summary>Translations</summary>
@@ -138,6 +140,7 @@
               </fieldset>
               <fieldset>
                 <legend>Pack for 10</legend>
+                <label>Price in USD<input required type="number" name="pack10price" min="0.01" max="10000" step="0.01" inputmode="decimal"></label>
                 <label>What’s included<textarea name="pack10en" rows="4" maxlength="700"></textarea></label>
                 <details class="translation-details">
                   <summary>Translations</summary>
@@ -149,6 +152,7 @@
               </fieldset>
               <fieldset>
                 <legend>Pack for 20</legend>
+                <label>Price in USD<input required type="number" name="pack20price" min="0.01" max="10000" step="0.01" inputmode="decimal"></label>
                 <label>What’s included<textarea name="pack20en" rows="4" maxlength="700"></textarea></label>
                 <details class="translation-details">
                   <summary>Translations</summary>
@@ -267,7 +271,7 @@
               <label>WhatsApp number<input name="whatsapp" type="tel" maxlength="35" placeholder="+1 555 000 0000"></label>
               <label>Instagram handle<input name="instagram" maxlength="150" placeholder="@yourkitchen"></label>
               <label>Facebook page URL<input name="facebook" type="url" maxlength="220" placeholder="https://www.facebook.com/yourkitchen"></label>
-              <p class="field-help full">Saving a recipient enables order handoff for that channel.</p>
+              <p class="field-help full">Website orders go directly to your Orders inbox. Saving a recipient enables order handoff for that contact channel.</p>
               <label class="pause-orders full">
                 <input name="ordersPaused" type="checkbox" role="switch">
                 <span>Pause new orders<span class="field-help">Customers can still browse the menu. You can continue to manage existing orders.</span></span>
@@ -364,7 +368,7 @@
         <label>Request status<select name="status">
           <option value="requested">Requested</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option>
         </select></label>
-        <label class="quote-field" id="catering-quote" hidden>Quote in USD<input name="quote" type="number" inputmode="decimal" min="0.01" max="1000000" step="0.01" placeholder="325.00"><span class="field-help">Record your quote here. Share it separately with the customer through their chosen channel.</span></label>
+        <label class="quote-field" id="event-quote" hidden>Quote in USD<input name="quote" type="number" inputmode="decimal" min="0.01" max="1000000" step="0.01" placeholder="325.00"><span class="field-help">Record your quote here and share it with the customer using their contact details.</span></label>
         <p class="notice error" id="order-error" role="alert" hidden></p>
       </div>
       <footer class="dialog-actions">

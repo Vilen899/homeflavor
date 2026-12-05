@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HomeFlavor | Armenian Home Cooking</title>
-  <meta name="description" content="Order homemade Armenian food for delivery or request a catering quote for your next gathering from HomeFlavor.">
+  <meta name="description" content="Order Armenian home cooking from HomeFlavor. Choose dishes for delivery, add a family pack, or request food for your next event.">
   <meta name="theme-color" content="#f8f2e9">
   <meta property="og:type" content="website">
   <meta property="og:title" content="HomeFlavor | Armenian Home Cooking">
-  <meta property="og:description" content="Homemade Armenian food for everyday delivery and gatherings. Browse the menu or request a catering quote.">
+  <meta property="og:description" content="Homemade Armenian food for everyday delivery, family meals, and events.">
   <meta name="twitter:card" content="summary_large_image">
   <!-- store-canonical -->
   <!-- store-schema -->
@@ -41,8 +41,8 @@
       </a>
       <nav class="header-nav" aria-label="Main navigation" data-i18n-label="Main navigation">
         <a href="#menu" data-i18n="Menu">Menu</a>
-        <a href="/catering#family-orders" data-catering-link data-i18n="Family orders">Family orders</a>
-        <a href="/catering" data-catering-link data-i18n="Catering">Catering</a>
+        <a href="#family-orders" data-i18n="Family orders">Family orders</a>
+        <a href="/events" data-event-link data-i18n="Events">Events</a>
         <a href="#how-to-order" data-i18n="Delivery">Delivery</a>
       </nav>
       <div class="header-actions">
@@ -73,7 +73,7 @@
           <p class="hero-description" data-setting="heroDescription"><!-- store-hero-description -->Homemade Armenian food, delivered. Order everyday favorites or plan a spread for your next gathering.<!-- /store-hero-description --></p>
           <div class="hero-actions">
             <a class="button button-apricot" href="#menu" data-i18n="Explore the menu">Explore the menu</a>
-            <a class="hero-link" href="/catering" data-catering-link data-i18n="Explore catering">Explore catering</a>
+            <a class="hero-link" href="/events" data-event-link data-i18n="Order for your event">Order for your event</a>
           </div>
         </div>
         <div class="hero-frame">
@@ -120,15 +120,28 @@
       </div>
     </section>
 
-    <section class="catering-section" aria-labelledby="catering-title">
+    <section class="family-section" id="family-orders" aria-labelledby="family-title">
+      <div class="wrap">
+        <div class="section-intro family-intro">
+          <h2 id="family-title" data-i18n="Family orders">Family orders</h2>
+          <p class="section-description" data-i18n="Choose a pack for 5, 10, or 20 people. Add it to your cart on its own or alongside your favorite dishes.">Choose a pack for 5, 10, or 20 people. Add it to your cart on its own or alongside your favorite dishes.</p>
+        </div>
+        <div class="family-pack-grid" id="family-pack-grid">
+          <!-- store-family-start -->
+          <p class="family-pack-notice" data-i18n="The family packs will be updated soon.">The family packs will be updated soon.</p>
+          <!-- store-family-end -->
+        </div>
+      </div>
+    </section>
+
+    <section class="catering-section" aria-labelledby="event-title">
       <div class="wrap catering-layout">
         <div class="catering-copy">
-          <p class="eyebrow section-kicker" data-i18n="Catering">Catering</p>
-          <h2 id="catering-title"><span data-i18n="A table">A table</span> <em data-i18n="for a crowd.">for a crowd.</em></h2>
-          <p data-i18n="Planning a party or family gathering? Tell us the date, guest count, and delivery ZIP code for a catering quote.">Planning a party or family gathering? Tell us the date, guest count, and delivery ZIP code for a catering quote.</p>
+          <p class="eyebrow section-kicker" data-i18n="Events">Events</p>
+          <h2 id="event-title"><span data-i18n="A table">A table</span> <em data-i18n="for a crowd.">for a crowd.</em></h2>
+          <p data-i18n="Planning a party or celebration? Tell us the date, guest count, and delivery ZIP code for a quote.">Planning a party or celebration? Tell us the date, guest count, and delivery ZIP code for a quote.</p>
           <div class="catering-actions">
-            <a class="button button-wine" href="/catering" data-catering-link data-i18n="Explore catering">Explore catering</a>
-            <a class="family-link" href="/catering#family-orders" data-catering-link data-i18n="Explore family orders">Explore family orders</a>
+            <a class="button button-wine" href="/events" data-event-link data-i18n="Order for your event">Order for your event</a>
           </div>
         </div>
         <img class="catering-photo" src="/assets/catering-table.webp" alt="Armenian dishes laid out on a table for a gathering" data-i18n-alt="Armenian dishes laid out on a table for a gathering" width="1440" height="960" loading="lazy">
@@ -170,7 +183,7 @@
         </div>
         <ol class="order-steps">
           <li><svg class="icon" aria-hidden="true"><use href="#icon-bag"></use></svg><div><strong data-i18n="Pick your dishes">Pick your dishes</strong><span data-i18n="Add what you’d like to your cart and adjust the quantities.">Add what you’d like to your cart and adjust the quantities.</span></div></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#icon-chat"></use></svg><div><strong data-i18n="Send your request">Send your request</strong><span data-i18n="Choose WhatsApp, email, or Instagram in your cart, then send the prepared message.">Choose WhatsApp, email, or Instagram in your cart, then send the prepared message.</span></div></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-chat"></use></svg><div><strong data-i18n="Send your request">Send your request</strong><span data-i18n="Send your order on this website or choose WhatsApp, email, or Instagram.">Send your order on this website or choose WhatsApp, email, or Instagram.</span></div></li>
           <li><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><div><strong data-i18n="Confirm delivery">Confirm delivery</strong><span data-i18n="We’ll confirm delivery to your city and ZIP code and agree on a time.">We’ll confirm delivery to your city and ZIP code and agree on a time.</span></div></li>
         </ol>
         <a class="button button-apricot" href="#menu" data-i18n="Choose your dishes">Choose your dishes</a>
@@ -190,8 +203,8 @@
       <div class="footer-delivery-area" id="footer-delivery-area" hidden></div>
       <nav class="footer-links" aria-label="Footer navigation" data-i18n-label="Footer navigation">
         <a href="#menu" data-i18n="Menu">Menu</a>
-        <a href="/catering#family-orders" data-catering-link data-i18n="Family orders">Family orders</a>
-        <a href="/catering" data-catering-link data-i18n="Catering">Catering</a>
+        <a href="#family-orders" data-i18n="Family orders">Family orders</a>
+        <a href="/events" data-event-link data-i18n="Events">Events</a>
         <a href="#how-to-order" data-i18n="Delivery">Delivery</a>
         <a id="footer-email" hidden data-i18n="Email">Email</a>
         <a id="footer-whatsapp" hidden target="_blank" rel="noopener noreferrer" data-i18n="WhatsApp">WhatsApp</a>
@@ -253,8 +266,8 @@
           </div>
           <label class="field-label" for="customer-name" data-i18n="Your name">Your name</label>
           <input class="field" id="customer-name" name="name" autocomplete="name" required maxlength="100">
-          <label class="field-label" for="customer-contact"><span data-i18n="Email or phone">Email or phone</span> <small data-i18n="(optional)">(optional)</small></label>
-          <input class="field" id="customer-contact" name="contact" maxlength="160">
+          <label class="field-label" for="customer-contact"><span data-i18n="Email or phone">Email or phone</span> <small id="customer-contact-optional" data-i18n="(optional)">(optional)</small></label>
+          <input class="field" id="customer-contact" name="contact" maxlength="160" spellcheck="false">
           <label class="field-label" for="delivery-date"><span data-i18n="Preferred delivery date">Preferred delivery date</span> <small data-i18n="(optional)">(optional)</small></label>
           <input class="field" id="delivery-date" name="deliveryDate" type="date">
           <p class="delivery-note" data-i18n="We’ll confirm timing and availability after you send your request.">We’ll confirm timing and availability after you send your request.</p>
@@ -262,6 +275,7 @@
           <textarea class="field" id="order-note" name="note" rows="3" maxlength="600"></textarea>
           <fieldset class="channels">
             <legend data-i18n="How would you like to order?">How would you like to order?</legend>
+            <label class="channel website-channel"><input type="radio" name="channel" value="website" required><svg class="icon" aria-hidden="true"><use href="#icon-bag"></use></svg><span data-i18n="Website">Website</span><small data-channel-status="website"></small></label>
             <label class="channel"><input type="radio" name="channel" value="whatsapp" required><svg class="icon" aria-hidden="true"><use href="#icon-chat"></use></svg><span data-i18n="WhatsApp">WhatsApp</span><small data-channel-status="whatsapp"></small></label>
             <label class="channel"><input type="radio" name="channel" value="email" required><svg class="icon" aria-hidden="true"><use href="#icon-mail"></use></svg><span data-i18n="Email">Email</span><small data-channel-status="email"></small></label>
             <label class="channel"><input type="radio" name="channel" value="instagram" required><svg class="icon" aria-hidden="true"><use href="#icon-camera"></use></svg><span data-i18n="Instagram">Instagram</span><small data-channel-status="instagram"></small></label>
@@ -276,10 +290,12 @@
         <h3 id="result-title" tabindex="-1" data-i18n="Your order is ready">Your order is ready</h3>
         <p id="result-description"></p>
         <a class="button button-wine full-width" id="handoff-link" hidden target="_blank" rel="noopener noreferrer"></a>
-        <label class="field-label" for="order-message" data-i18n="Order message">Order message</label>
-        <textarea class="field message-preview" id="order-message" rows="7" readonly></textarea>
-        <button class="button button-outline full-width" id="copy-order" type="button" data-i18n="Copy order message">Copy order message</button>
-        <p class="checkout-note" id="copy-result" role="status"></p>
+        <div id="order-message-panel">
+          <label class="field-label" for="order-message" data-i18n="Order message">Order message</label>
+          <textarea class="field message-preview" id="order-message" rows="7" readonly></textarea>
+          <button class="button button-outline full-width" id="copy-order" type="button" data-i18n="Copy order message">Copy order message</button>
+          <p class="checkout-note" id="copy-result" role="status"></p>
+        </div>
       </div>
     </div>
   </dialog>

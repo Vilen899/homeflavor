@@ -17,7 +17,7 @@ const money = new Intl.NumberFormat(locales[locale], {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
 });
-const channelLabels = { whatsapp: "WhatsApp", email: "Email", instagram: "Instagram" };
+const channelLabels = { website: "Website", whatsapp: "WhatsApp", email: "Email", instagram: "Instagram" };
 const maxQuantity = 99;
 const maxDistinctItems = 30;
 const defaultDeliveryCities = ["Sunland", "Sylmar", "Shadow Hills", "Tujunga", "Burbank", "Glendale"];
@@ -34,11 +34,13 @@ const cartList = select("#cart-list");
 const checkoutPanel = select("#checkout-panel");
 const resultPanel = select("#result-panel");
 const checkoutForm = select("#checkout-form");
+const checkoutContact = select("#customer-contact");
 const deliveryCityField = select("#delivery-city");
 const deliveryZipField = select("#delivery-zip");
 const submitOrder = select("#submit-order");
 const continueOrder = select("#continue-order");
 const menuGrid = select("#menu-grid");
+const familyPackGrid = select("#family-pack-grid");
 const menuFilters = select("#menu-filters");
 const menuTools = select("#menu-tools");
 const menuSearch = select("#menu-search");
@@ -56,11 +58,19 @@ const initialItems = selectAll(".menu-card", menuGrid).map((card) => ({
   image: select("img", card)?.getAttribute("src") || "",
   available: true,
 }));
+const initialFamilyPacks = selectAll(".family-pack-card", familyPackGrid).map((card) => ({
+  id: card.dataset.id,
+  size: Number(card.dataset.size),
+  name: select(".family-pack-name", card).textContent,
+  included: card.dataset.included,
+  priceCents: Number(card.dataset.price),
+  available: !card.hasAttribute("data-unavailable"),
+}));
 
 let activeCategory = "";
 let settings;
 let storeStatus = "loading";
-let currentItems = new Map(initialItems.map((item) => [item.id, item]));
+let currentItems = new Map([...initialItems, ...initialFamilyPacks].map((item) => [item.id, item]));
 let cart = readCart();
 let toastTimer;
 let lastRequest;
@@ -73,7 +83,7 @@ function t(key, values = {}) {
 }
 
 function categoryName(category) {
-  return categoryNames[category] || category;
+  return categoryNames[category] || (category === "Sides" ? "Salads" : category);
 }
 
 function price(cents) {
@@ -145,9 +155,9 @@ async function loadLocale() {
   document.documentElement.lang = locale;
   select("#current-language").textContent = locale === "hy" ? "ՀԱՅ" : locale.toUpperCase();
   select(".site-header .brand").href = locale === "en" ? "/" : "/" + locale;
-  for (const link of selectAll("[data-catering-link]")) {
-    const cateringPath = locale === "en" ? "/catering" : "/" + locale + "/catering";
-    link.href = cateringPath + link.search + link.hash;
+  for (const link of selectAll("[data-event-link]")) {
+    const eventPath = locale === "en" ? "/events" : "/" + locale + "/events";
+    link.href = eventPath + link.search + link.hash;
   }
   for (const link of selectAll("[data-locale]")) {
     if (link.dataset.locale === locale) link.setAttribute("aria-current", "page");
@@ -207,7 +217,7 @@ function saveCart() {
 
 function orderableItem(id) {
   const item = currentItems.get(id);
-  return item?.pricePending ? undefined : item;
+  return item?.pricePending || item?.available === false ? undefined : item;
 }
 
 function changeQuantity(id, quantity) {
@@ -224,6 +234,15 @@ function notify(message) {
   toast.textContent = message;
   toast.classList.add("is-visible");
   toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2400);
+}
+
+function makeAddButton(item) {
+  const add = make("button", "add-button");
+  add.type = "button";
+  add.dataset.add = item.id;
+  add.setAttribute("aria-label", t("Add {name} to cart", { name: item.name }));
+  add.append(icon("plus"));
+  return add;
 }
 
 function makeCard(item, category) {
@@ -254,16 +273,30 @@ function makeCard(item, category) {
   if (item.pricePending) {
     bottom.append(make("span", "price-pending", t("Price to be confirmed")));
   } else {
-    const add = make("button", "add-button");
-    add.type = "button";
-    add.dataset.add = item.id;
-    add.setAttribute("aria-label", t("Add {name} to cart", { name: item.name }));
-    add.append(icon("plus"));
-    bottom.append(make("span", "price", price(item.priceCents)), add);
+    bottom.append(make("span", "price", price(item.priceCents)), makeAddButton(item));
   }
   body.append(bottom);
   card.append(photo, body);
   return card;
+}
+
+function renderFamilyPacks(packs) {
+  if (!packs.length) {
+    familyPackGrid.replaceChildren(make("p", "family-pack-notice", t("The family packs will be updated soon.")));
+    return;
+  }
+  familyPackGrid.replaceChildren(...packs.map((pack) => {
+    const card = make("article", "family-pack-card");
+    const bottom = make("div", "card-bottom");
+    card.append(make("h3", "family-pack-name", pack.name));
+    if (pack.included) {
+      card.append(make("p", "family-pack-included", t("Includes {items}", { items: pack.included })));
+    }
+    bottom.append(make("span", "price", price(pack.priceCents)));
+    bottom.append(pack.available ? makeAddButton(pack) : make("span", "price-pending", t("Unavailable")));
+    card.append(bottom);
+    return card;
+  }));
 }
 
 function searchKey(value) {
@@ -290,7 +323,7 @@ function displayCategory(category) {
     group.hidden = !visibleInGroup;
     visibleDishes += visibleInGroup;
   }
-  select("#empty-menu").hidden = visibleDishes > 0 || !currentItems.size;
+  select("#empty-menu").hidden = visibleDishes > 0 || menuTools.hidden;
 }
 
 function renderMenu(items) {
@@ -438,12 +471,14 @@ async function loadStore() {
     settings = response.settings;
     storeStatus = "ready";
     const items = response.items.filter((item) => item.available);
-    currentItems = new Map(items.map((item) => [item.id, item]));
+    const packs = Array.isArray(settings.familyPacks) ? settings.familyPacks : [];
+    currentItems = new Map([...items, ...packs].map((item) => [item.id, item]));
     cart = new Map([...cart].filter(([id]) => orderableItem(id)));
     saveCart();
     applySettings();
     renderDeliveryPolicy();
     renderMenu(items);
+    renderFamilyPacks(packs);
     showMenuMessage(items.length ? settings.announcement : t("The kitchen is updating the menu. Check back soon."));
     trackVisit();
   } catch {
@@ -457,7 +492,12 @@ async function loadStore() {
 }
 
 function hasLiveChannel(channel) {
-  return Boolean(settings?.[channel]);
+  return Boolean(channel === "website" ? settings?.websiteOrders : settings?.[channel]);
+}
+
+function isPreviewChannel(channel) {
+  if (!settings?.previewOrders || !channel) return false;
+  return channel === "website" ? hasLiveChannel(channel) : !hasLiveChannel(channel);
 }
 
 function canOrder() {
@@ -495,7 +535,11 @@ function quantityButton(item, type, quantity, disabled) {
 function makeCartLine(item, quantity) {
   const row = make("div", "cart-line");
   const copy = make("div");
-  copy.append(make("h3", "", item.name), make("p", "", price(item.priceCents * quantity)));
+  copy.append(make("h3", "", item.name));
+  if (item.size && item.included) {
+    copy.append(make("p", "cart-pack-included", t("Includes {items}", { items: item.included })));
+  }
+  copy.append(make("p", "", price(item.priceCents * quantity)));
   const controls = make("div", "quantity");
   controls.append(
     quantityButton(item, "minus", quantity - 1, false),
@@ -507,7 +551,7 @@ function makeCartLine(item, quantity) {
 }
 
 function showCardQuantities() {
-  for (const button of selectAll("[data-add]", menuGrid)) {
+  for (const button of selectAll("[data-add]", select("#main"))) {
     const id = button.dataset.add;
     const item = currentItems.get(id);
     const count = cart.get(id) || 0;
@@ -562,18 +606,18 @@ function openDrawer() {
 }
 
 function setupChannels() {
-  let firstLive;
-  let firstPreview;
   for (const radio of selectAll("input[name=channel]", checkoutForm)) {
     const live = hasLiveChannel(radio.value);
-    radio.disabled = !live && !settings.previewOrders;
+    const preview = isPreviewChannel(radio.value);
+    radio.disabled = !live && !preview;
     const status = select('[data-channel-status="' + radio.value + '"]');
-    status.textContent = live ? "" : t(settings.previewOrders ? "Test order" : "Unavailable");
-    if (live && !firstLive) firstLive = radio;
-    if (!radio.disabled && !firstPreview) firstPreview = radio;
+    status.textContent = preview ? t("Test order") : live ? "" : t("Unavailable");
   }
   if (!select("input[name=channel]:checked:enabled", checkoutForm)) {
-    const first = firstLive || firstPreview;
+    const enabled = selectAll("input[name=channel]:enabled", checkoutForm);
+    const first = enabled.find((radio) => radio.value === "website")
+      || enabled.find((radio) => !isPreviewChannel(radio.value))
+      || enabled[0];
     if (first) first.checked = true;
   }
   updateCheckoutNote();
@@ -582,11 +626,16 @@ function setupChannels() {
 function updateCheckoutNote() {
   if (submittingOrder) return;
   const selected = select("input[name=channel]:checked", checkoutForm);
-  const preview = settings?.previewOrders && selected && !hasLiveChannel(selected.value);
+  const website = selected?.value === "website";
+  const preview = isPreviewChannel(selected?.value);
+  checkoutContact.required = website;
+  if (!website) checkoutContact.setCustomValidity("");
+  select("#customer-contact-optional").hidden = website;
   select("#checkout-note").textContent = t(preview
     ? "This is a test. The order appears in the owner dashboard without sending a message."
-    : "You’ll review the prepared message before sending it.");
-  submitOrder.textContent = t(preview ? "Create test order" : "Prepare order");
+    : website ? "Your order goes directly to the kitchen. They’ll contact you to confirm."
+      : "You’ll review the prepared message before sending it.");
+  submitOrder.textContent = t(preview ? "Create test order" : website ? "Send order" : "Prepare order");
 }
 
 function setCheckoutError(message) {
@@ -597,19 +646,22 @@ function setCheckoutError(message) {
 
 function showOrderResult(result, channel) {
   const preview = result.order.preview;
+  const website = channel === "website";
   const label = t(channelLabels[channel]);
   const title = select("#result-title");
-  title.textContent = t(preview ? "Test order recorded" : "Your order is ready");
+  title.textContent = t(preview ? "Test order recorded" : website ? "Order sent to the kitchen" : "Your order is ready");
   const orderSummary = t("Order {number} · {total}.", { number: result.order.number, total: price(result.order.totalCents) }) + " ";
   const description = preview
     ? t("You can view this test in the owner dashboard.")
-    : channel === "instagram"
-      ? t("Copy the order message, then open Instagram and paste it into the chat. Send the message to request your order.")
-      : t("Open {label} to review and send the prepared message to the kitchen.", { label });
+    : website ? t("The kitchen will contact you to confirm your order.")
+      : channel === "instagram"
+        ? t("Copy the order message, then open Instagram and paste it into the chat. Send the message to request your order.")
+        : t("Open {label} to review and send the prepared message to the kitchen.", { label });
   select("#result-description").textContent = orderSummary + description;
+  select("#order-message-panel").hidden = website;
   select("#order-message").value = result.message;
   const handoffLink = select("#handoff-link");
-  handoffLink.hidden = !result.url;
+  handoffLink.hidden = website || !result.url;
   handoffLink.textContent = t("Open {label}", { label });
   if (channel === "instagram") select("#copy-order").after(handoffLink);
   else select("#result-description").after(handoffLink);
@@ -639,7 +691,7 @@ select("#clear-menu-filters").addEventListener("click", () => {
   menuSearch.focus();
 });
 
-menuGrid.addEventListener("click", (event) => {
+function handleAddItem(event) {
   const button = event.target.closest("[data-add]");
   if (!button) return;
   const item = orderableItem(button.dataset.add);
@@ -655,7 +707,9 @@ menuGrid.addEventListener("click", (event) => {
   }
   changeQuantity(item.id, quantity + 1);
   notify(t("{name} added to cart.", { name: item.name }));
-});
+}
+menuGrid.addEventListener("click", handleAddItem);
+familyPackGrid.addEventListener("click", handleAddItem);
 
 cartList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-quantity]");
@@ -698,6 +752,12 @@ select("#back-to-cart").addEventListener("click", () => {
   continueOrder.focus();
 });
 checkoutForm.addEventListener("change", updateCheckoutNote);
+checkoutContact.addEventListener("input", () => checkoutContact.setCustomValidity(""));
+checkoutContact.addEventListener("invalid", () => {
+  if (checkoutContact.required && checkoutContact.validity.valueMissing) {
+    checkoutContact.setCustomValidity(t("Enter a valid email address or phone number."));
+  }
+});
 deliveryCityField.addEventListener("input", () => {
   deliveryCityField.setCustomValidity("");
   if (serverDeliveryMinimum?.city !== cityKey(deliveryCityField.value)) serverDeliveryMinimum = undefined;
@@ -720,6 +780,7 @@ checkoutForm.addEventListener("submit", async (event) => {
   const form = new FormData(checkoutForm);
   const channel = form.get("channel");
   const name = form.get("name").trim();
+  const contact = form.get("contact").trim();
   const deliveryCity = form.get("deliveryCity").trim();
   if (!cityKey(deliveryCity)) {
     deliveryCityField.setCustomValidity(t("Enter your delivery city."));
@@ -730,12 +791,18 @@ checkoutForm.addEventListener("submit", async (event) => {
     setCheckoutError(t("Enter your name and choose a contact method."));
     return;
   }
+  if (channel === "website" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)
+    && !/^\+?\d{7,15}$/.test(contact.replace(/[\s().-]/g, ""))) {
+    checkoutContact.setCustomValidity(t("Enter a valid email address or phone number."));
+    checkoutContact.reportValidity();
+    return;
+  }
 
   const order = {
     items: [...cart].map(([id, quantity]) => ({ id, quantity })),
     channel,
     name,
-    contact: form.get("contact").trim(),
+    contact,
     deliveryCity,
     deliveryZip: form.get("deliveryZip").trim(),
     deliveryDate: form.get("deliveryDate"),
@@ -745,7 +812,7 @@ checkoutForm.addEventListener("submit", async (event) => {
   if (payload !== lastRequest?.payload) lastRequest = { payload, id: crypto.randomUUID() };
   submittingOrder = true;
   updateDeliveryEstimate();
-  submitOrder.textContent = t("Preparing…");
+  submitOrder.textContent = t(channel === "website" && !isPreviewChannel(channel) ? "Sending…" : "Preparing…");
   setCheckoutError("");
   try {
     const result = await post("/api/orders" + languageQuery, { ...order, requestId: lastRequest.id });

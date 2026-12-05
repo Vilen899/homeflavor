@@ -1,10 +1,10 @@
-function dish(id, en, ru, hy) {
-  return { id, included: '', ...en, translations: { ru, hy } }
+function dish(id, priceCents, en, ru, hy) {
+  return { id, priceCents, included: '', ...en, translations: { ru, hy } }
 }
 
 const categories = {
   Mains: [
-    dish('khorovats', {
+    dish('khorovats', 2500, {
       name: 'Armenian Beef Khorovats',
       description: 'Armenian-style beef shish kebab grilled over charcoal.',
       included: 'Beef',
@@ -18,7 +18,7 @@ const categories = {
       description: 'Հայկական տավարի խորոված՝ պատրաստված ածուխի վրա։',
       included: 'Տավարի միս',
     }),
-    dish('pork-shish-kebab', {
+    dish('pork-shish-kebab', 2200, {
       name: 'Pork Shish Kebab',
       description: 'Pork skewers grilled over charcoal.',
       included: 'Pork',
@@ -31,7 +31,7 @@ const categories = {
       description: 'Խոզի մսի կտորներ՝ խորոված ածուխի վրա։',
       included: 'Խոզի միս',
     }),
-    dish('lamb-shish-kebab', {
+    dish('lamb-shish-kebab', 2900, {
       name: 'Lamb Shish Kebab',
       description: 'Lamb skewers grilled over charcoal.',
       included: 'Lamb',
@@ -44,7 +44,7 @@ const categories = {
       description: 'Գառան մսի կտորներ՝ խորոված ածուխի վրա։',
       included: 'Գառան միս',
     }),
-    dish('chicken-shish-kebab', {
+    dish('chicken-shish-kebab', 2000, {
       name: 'Chicken Shish Kebab',
       description: 'Chicken skewers grilled over charcoal.',
       included: 'Chicken',
@@ -57,7 +57,7 @@ const categories = {
       description: 'Հավի մսի կտորներ՝ խորոված ածուխի վրա։',
       included: 'Հավի միս',
     }),
-    dish('lula-kebab', {
+    dish('lula-kebab', 2200, {
       name: 'Lula Kebab',
       description: 'Ground meat shaped onto skewers and grilled over charcoal.',
       included: 'Ground meat',
@@ -70,7 +70,7 @@ const categories = {
       description: 'Աղացած միս՝ շամփուրի վրա ձևավորված և ածուխի վրա խորոված։',
       included: 'Աղացած միս',
     }),
-    dish('salmon', {
+    dish('salmon', 2800, {
       name: 'Charcoal-Grilled Salmon',
       description: 'Salmon grilled over charcoal for a gentle smoky finish.',
       included: 'Salmon',
@@ -83,7 +83,7 @@ const categories = {
       description: 'Ածուխի վրա խորոված սաղմոն՝ թեթև ծխաբույրով։',
       included: 'Սաղմոն',
     }),
-    dish('sturgeon', {
+    dish('sturgeon', 3400, {
       name: 'Charcoal-Grilled Sturgeon',
       description: 'Tender sturgeon grilled over charcoal.',
       included: 'Sturgeon',
@@ -96,7 +96,7 @@ const categories = {
       description: 'Ածուխի վրա խորոված նուրբ թառափ։',
       included: 'Թառափ',
     }),
-    dish('tolma', {
+    dish('tolma', 1800, {
       name: 'Grape Leaf Tolma',
       description: 'Hand-rolled grape leaves with a savory filling.',
       included: 'Grape leaves and savory filling',
@@ -110,7 +110,7 @@ const categories = {
       description: 'Ձեռքով փաթաթված խաղողի տերևներ՝ համեղ միջուկով։',
       included: 'Խաղողի տերևներ և միջուկ',
     }),
-    dish('ishli-kufta', {
+    dish('ishli-kufta', 1900, {
       name: 'Ishli Kufta',
       description: 'Traditional Armenian kufta with a savory meat filling.',
       included: 'Meat filling',
@@ -123,7 +123,7 @@ const categories = {
       description: 'Հայկական քյուֆթա՝ մսի միջուկով։',
       included: 'Մսի միջուկ',
     }),
-    dish('khashlama', {
+    dish('khashlama', 2600, {
       name: 'Armenian Khashlama',
       description: 'An Armenian dish of meat cooked slowly until tender.',
       included: 'Slow-cooked meat',
@@ -136,7 +136,7 @@ const categories = {
       description: 'Հայկական ուտեստ՝ դանդաղ եփված նուրբ մսով։',
       included: 'Դանդաղ եփված միս',
     }),
-    dish('ghapama', {
+    dish('ghapama', 2200, {
       name: 'Ghapama',
       description: 'Traditional Armenian stuffed pumpkin, baked whole.',
       included: 'Stuffed pumpkin',
@@ -151,7 +151,7 @@ const categories = {
     }),
   ],
   'Bakery & Desserts': [
-    dish('gata', {
+    dish('gata', 1000, {
       name: 'Armenian Gata',
       description: 'Golden Armenian pastry with a delicate sweet filling.',
       image: '/assets/gata.webp',
@@ -162,7 +162,7 @@ const categories = {
       name: 'Հայկական գաթա',
       description: 'Ոսկեգույն հայկական թխվածք՝ նուրբ ու քաղցր խորիզով։',
     }),
-    dish('pastry-rolls', {
+    dish('pastry-rolls', 900, {
       name: 'Armenian Pastry Rolls',
       description: 'Delicate Armenian pastry rolls known as sigaretki.',
     }, {
@@ -172,7 +172,7 @@ const categories = {
       name: '«Սիգարետ» թխվածքաբլիթներ',
       description: 'Նուրբ հայկական թխվածքաբլիթներ՝ բարակ գլանիկների տեսքով։',
     }),
-    dish('berry-pie', {
+    dish('berry-pie', 2000, {
       name: 'Berry Pie',
       description: 'Golden pastry with a berry filling.',
       included: 'Berry filling',
@@ -185,7 +185,7 @@ const categories = {
       description: 'Ոսկեգույն կարկանդակ՝ հատապտղի միջուկով։',
       included: 'Հատապտղի միջուկ',
     }),
-    dish('lemon-pie', {
+    dish('lemon-pie', 1800, {
       name: 'Lemon Pie',
       description: 'Golden pastry with a bright lemon filling.',
       included: 'Lemon filling',
@@ -198,7 +198,7 @@ const categories = {
       description: 'Ոսկեգույն կարկանդակ՝ կիտրոնի միջուկով։',
       included: 'Կիտրոնի միջուկ',
     }),
-    dish('apple-pie', {
+    dish('apple-pie', 1800, {
       name: 'Apple Pie',
       description: 'Golden pastry baked with an apple filling.',
       included: 'Apple filling',
@@ -211,7 +211,7 @@ const categories = {
       description: 'Ոսկեգույն կարկանդակ՝ խնձորի միջուկով։',
       included: 'Խնձորի միջուկ',
     }),
-    dish('cheese-khachapuri', {
+    dish('cheese-khachapuri', 1500, {
       name: 'Cheese Khachapuri',
       description: 'Golden khachapuri with a cheese filling.',
       included: 'Cheese filling',
@@ -224,7 +224,7 @@ const categories = {
       description: 'Ոսկեգույն խաչապուրի՝ պանրի միջուկով։',
       included: 'Պանրի միջուկ',
     }),
-    dish('meat-khachapuri', {
+    dish('meat-khachapuri', 1700, {
       name: 'Meat Khachapuri',
       description: 'Golden khachapuri with a savory meat filling.',
       included: 'Meat filling',
@@ -237,7 +237,7 @@ const categories = {
       description: 'Ոսկեգույն խաչապուրի՝ մսի միջուկով։',
       included: 'Մսի միջուկ',
     }),
-    dish('potato-piroshki', {
+    dish('potato-piroshki', 500, {
       name: 'Potato Piroshki',
       description: 'Homemade piroshki with a potato filling.',
       included: 'Potato filling',
@@ -250,7 +250,7 @@ const categories = {
       description: 'Տնական պիրոշկի՝ կարտոֆիլի միջուկով։',
       included: 'Կարտոֆիլի միջուկ',
     }),
-    dish('meat-piroshki', {
+    dish('meat-piroshki', 600, {
       name: 'Meat Piroshki',
       description: 'Homemade piroshki with a savory meat filling.',
       included: 'Meat filling',
@@ -265,7 +265,7 @@ const categories = {
     }),
   ],
   Breads: [
-    dish('homemade-bread', {
+    dish('homemade-bread', 600, {
       name: 'Fresh Homemade Bread',
       description: 'Freshly baked homemade bread with a golden crust.',
     }, {
@@ -277,7 +277,7 @@ const categories = {
     }),
   ],
   Sides: [
-    dish('meat-salad', {
+    dish('meat-salad', 1200, {
       name: 'Meat Salad',
       description: 'A savory salad with meat, made in our home kitchen.',
       included: 'Meat',
@@ -290,7 +290,7 @@ const categories = {
       description: 'Տնական աղցան՝ մսով։',
       included: 'Միս',
     }),
-    dish('stolichny-salad', {
+    dish('stolichny-salad', 1100, {
       name: 'Stolichny Salad',
       description: 'A classic Stolichny-style salad made for sharing.',
     }, {
@@ -300,7 +300,7 @@ const categories = {
       name: '«Ստոլիչնի» աղցան',
       description: 'Դասական «Ստոլիչնի» աղցան՝ պատրաստված տանը։',
     }),
-    dish('beet-meat-salad', {
+    dish('beet-meat-salad', 1200, {
       name: 'Beet & Meat Salad',
       description: 'Beets and meat in a colorful homemade salad.',
       included: 'Beets and meat',
@@ -313,7 +313,7 @@ const categories = {
       description: 'Վառ գույնով տնական աղցան՝ բազուկով և մսով։',
       included: 'Բազուկ և միս',
     }),
-    dish('vegetable-salad', {
+    dish('vegetable-salad', 900, {
       name: 'Vegetable Salad',
       description: 'A crisp salad made with fresh vegetables.',
       included: 'Fresh vegetables',
@@ -326,7 +326,7 @@ const categories = {
       description: 'Աղցան՝ պատրաստված թարմ, խրթխրթան բանջարեղենից։',
       included: 'Թարմ բանջարեղեն',
     }),
-    dish('salad', {
+    dish('salad', 900, {
       name: 'Pomegranate & Herb Salad',
       description: 'Fresh herbs and pomegranate in a colorful homemade salad.',
       included: 'Pomegranate and herbs',
@@ -342,7 +342,7 @@ const categories = {
     }),
   ],
   'Ready to Cook': [
-    dish('ready-ishli-kufta', {
+    dish('ready-ishli-kufta', 1600, {
       name: 'Ishli Kufta (Ready to Cook)',
       description: 'Traditional Armenian stuffed kufta, shaped and ready to cook at home.',
     }, {
@@ -352,7 +352,7 @@ const categories = {
       name: 'Իշլի քյուֆթա (եփելու համար)',
       description: 'Միջուկով հայկական քյուֆթա՝ ձևավորված ու պատրաստ տանը եփելու համար։',
     }),
-    dish('pelmeni', {
+    dish('pelmeni', 1500, {
       name: 'Pelmeni',
       description: 'Classic filled dumplings, ready to cook at home.',
     }, {
@@ -362,7 +362,7 @@ const categories = {
       name: 'Պելմենի',
       description: 'Դասական պելմենի՝ տանը եփելու համար։',
     }),
-    dish('khinkali', {
+    dish('khinkali', 1800, {
       name: 'Khinkali',
       description: 'Georgian-style pleated dumplings, ready to cook at home.',
     }, {
@@ -372,7 +372,7 @@ const categories = {
       name: 'Խինկալի',
       description: 'Վրացական ծալքավոր խինկալի՝ պատրաստ տանը եփելու համար։',
     }),
-    dish('pasuts-tolma', {
+    dish('pasuts-tolma', 1600, {
       name: 'Pasuts Tolma',
       description: 'Traditional Armenian plant-based tolma rolls with a legume filling.',
       included: 'Legume filling',
@@ -385,7 +385,7 @@ const categories = {
       description: 'Ավանդական հայկական պասուց տոլմա՝ ընդեղենի միջուկով։',
       included: 'Ընդեղենի միջուկ',
     }),
-    dish('chicken-kyiv-cutlets', {
+    dish('chicken-kyiv-cutlets', 1800, {
       name: 'Chicken Kyiv Cutlets',
       description: 'Chicken cutlets in the Kyiv style, ready to cook at home.',
       included: 'Chicken',
@@ -398,7 +398,7 @@ const categories = {
       description: 'Հավի կիևյան կոտլետներ՝ տանը պատրաստելու համար։',
       included: 'Հավի միս',
     }),
-    dish('blinchiki', {
+    dish('blinchiki', 1400, {
       name: 'Blinchiki',
       description: 'Thin rolled crêpes prepared for cooking at home.',
     }, {
@@ -408,7 +408,7 @@ const categories = {
       name: 'Նրբաբլիթներ (բլինչիկներ)',
       description: 'Բարակ փաթաթված նրբաբլիթներ՝ տանը պատրաստելու համար։',
     }),
-    dish('tatar-boraki', {
+    dish('tatar-boraki', 1400, {
       name: 'Tatar Boraki',
       description: 'Wide pieces of dough for the traditional Armenian dish, ready to cook at home.',
     }, {
@@ -426,8 +426,7 @@ export const STARTER_MENU = Object.entries(categories)
   .map((item, index) => ({
     ...item,
     image: item.image || `/assets/menu/${item.id}.webp`,
-    priceCents: 0,
-    pricePending: true,
+    pricePending: false,
     available: true,
     featured: index === 0,
     sortOrder: index + 1,

@@ -11,24 +11,15 @@ const fields = select("#catering-fields");
 const availability = select("#catering-availability");
 const errorBox = select("#catering-error");
 const submit = select("#catering-submit");
-const channelNote = select("#catering-channel-note");
-const channelRadios = all('input[name="channel"]', form);
 const result = select("#catering-result");
 const resultTitle = select("#catering-result-title");
-const message = select("#catering-message");
-const copyStatus = select("#catering-copy-status");
 const date = select("#catering-date");
 const contact = select("#catering-contact");
-const guests = select("#catering-guests");
-const notes = select("#catering-note");
-const channelNames = { email: "Email", whatsapp: "WhatsApp", instagram: "Instagram" };
-const maxNoteLength = 600;
 
 let dictionary = {};
 let settings;
 let pending;
 let sending = false;
-let familyPackSize = 0;
 
 function t(key, variables = {}) {
   const translation = Object.hasOwn(dictionary, key) ? dictionary[key] : key;
@@ -41,7 +32,7 @@ function applyTranslations() {
   all("[data-i18n-label]").forEach(node => { node.setAttribute("aria-label", t(node.dataset.i18nLabel)); });
   all("[data-i18n-alt]").forEach(node => { node.setAttribute("alt", t(node.dataset.i18nAlt)); });
   all("[data-home-link]").forEach(link => { link.href = (languagePrefix || "/") + link.hash; });
-  all("[data-catering-link]").forEach(link => { link.href = languagePrefix + "/catering"; });
+  all("[data-event-link]").forEach(link => { link.href = languagePrefix + "/events" + link.hash; });
   all("[data-locale]").forEach(link => {
     if (link.dataset.locale === locale) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -66,38 +57,15 @@ function showError(text) {
   errorBox.hidden = !text;
 }
 
-function isLiveChannel(channel) {
-  return Boolean(settings?.[channel]);
-}
-
-function setChannelNote() {
-  const channel = channelRadios.find(radio => radio.checked)?.value;
-  channelNote.textContent = channel && !isLiveChannel(channel) && settings?.previewOrders
-    ? t("This will create a test request. No message will be sent.")
-    : t("We’ll prepare a message for you to review and send.");
-}
-
-function updateChannels() {
-  let firstLive;
-  let firstAvailable;
-  for (const radio of channelRadios) {
-    const active = isLiveChannel(radio.value);
-    radio.disabled = !active && !settings.previewOrders;
-    const label = select('[data-channel-status="' + radio.value + '"]');
-    label.textContent = active ? "" : t(settings.previewOrders ? "Test" : "Unavailable");
-    label.hidden = active;
-    if (active && !firstLive) firstLive = radio;
-    if (!radio.disabled && !firstAvailable) firstAvailable = radio;
+function updateAvailability() {
+  fields.disabled = Boolean(settings.ordersPaused);
+  if (settings.ordersPaused) {
+    showAvailability("The kitchen is taking a break from orders. Please check back later.");
+  } else if (settings.previewOrders) {
+    showAvailability("This is a test request. Use sample contact details.");
+  } else {
+    showAvailability("");
   }
-  if (!channelRadios.some(radio => radio.checked && !radio.disabled)) {
-    const radio = firstLive || firstAvailable;
-    if (radio) radio.checked = true;
-  }
-  fields.disabled = Boolean(settings.ordersPaused || !firstAvailable);
-  if (settings.ordersPaused) showAvailability("The kitchen is taking a break from orders. Please check back later.");
-  else if (!firstAvailable) showAvailability("Catering requests are currently unavailable. Please check back later.");
-  else showAvailability("");
-  setChannelNote();
 }
 
 function showStoreDetails() {
@@ -114,24 +82,6 @@ function showStoreDetails() {
     select("span", locationNote).textContent = t("Delivery area: {area}", { area: region });
     locationNote.hidden = false;
   }
-}
-
-function showFamilyPacks() {
-  for (const description of all("[data-family-pack-included]")) {
-    const pack = settings.familyPacks?.find(pack => pack.size === Number(description.dataset.familyPackIncluded));
-    description.textContent = pack?.included || t("Tell us which dishes you’d like in this pack.");
-  }
-}
-
-function familyPackLabel() {
-  return familyPackSize ? t("Family order for {count} people", { count: familyPackSize }) : "";
-}
-
-function showFamilySelection() {
-  const label = familyPackLabel();
-  select("#catering-pack-selection").hidden = !label;
-  select("#catering-pack-summary").textContent = label;
-  notes.maxLength = maxNoteLength - (label ? label.length + 1 : 0);
 }
 
 function setDateMinimum() {
@@ -156,75 +106,24 @@ function getRequest() {
     deliveryDate: get("deliveryDate"),
     guests: Number(get("guests")),
     occasion: get("occasion"),
-    note: [familyPackLabel(), get("note")].filter(Boolean).join("\n"),
+    note: get("note"),
     channel: get("channel"),
   };
 }
 
-function permittedHandoff(link, channel) {
-  if (!link) return null;
-  try {
-    const url = new URL(link);
-    if (channel === "email" && url.protocol === "mailto:") return url.href;
-    if (url.protocol !== "https:" || url.username || url.password) return null;
-    if (channel === "whatsapp" && url.hostname === "wa.me") return url.href;
-    if (channel === "instagram" && ["ig.me", "instagram.com", "www.instagram.com"].includes(url.hostname)) return url.href;
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-function showResult(data, details) {
-  if (!data.order?.number || typeof data.message !== "string") throw new Error("Something went wrong. Please try again.");
-  const isTest = data.order.preview === true;
-  const handoff = select("#catering-handoff");
-  const link = isTest ? null : permittedHandoff(data.url, details.channel);
-  const channel = t(channelNames[details.channel]);
-  resultTitle.textContent = t(isTest ? "Test catering request recorded" : "Your catering request is ready");
-  select("#catering-result-ref").textContent = t("Request {number}", { number: data.order.number });
-  if (isTest) {
-    select("#catering-result-instructions").textContent = t("This test is visible in the owner dashboard. No message has been sent.");
-  } else if (details.channel === "instagram") {
-    select("#catering-result-instructions").textContent = t("Copy your request, open Instagram, and paste it into the chat.");
-  } else {
-    select("#catering-result-instructions").textContent = t("Open {channel} to review and send your request.", { channel });
-  }
-  handoff.hidden = !link;
-  if (link) {
-    handoff.href = link;
-    if (details.channel === "email") handoff.removeAttribute("target");
-    else handoff.target = "_blank";
-    handoff.textContent = t("Open {channel}", { channel });
-  } else {
-    handoff.removeAttribute("href");
-  }
-  message.value = data.message;
-  copyStatus.textContent = "";
+function showResult(order) {
+  if (typeof order?.number !== "string" || !order.number) throw new Error("Something went wrong. Please try again.");
+  resultTitle.textContent = t(order.preview ? "Test event request recorded" : "Event request sent");
+  select("#catering-result-ref").textContent = t("Request {number}", { number: order.number });
+  select("#catering-result-instructions").textContent = t(order.preview
+    ? "This test is visible in the owner dashboard. No message has been sent."
+    : "The kitchen will reply using the contact details you entered.");
   form.hidden = true;
   result.hidden = false;
   resultTitle.focus();
 }
 
-channelRadios.forEach(radio => radio.addEventListener("change", setChannelNote));
 contact.addEventListener("input", () => contact.setCustomValidity(""));
-for (const link of all("[data-family-pack]")) {
-  link.addEventListener("click", () => {
-    if (sending) return;
-    if (form.hidden) resetRequest();
-    familyPackSize = Number(link.dataset.familyPack);
-    guests.value = String(familyPackSize);
-    showFamilySelection();
-    showError("");
-    select("#request-title").focus({ preventScroll: true });
-  });
-}
-select("#catering-pack-clear").addEventListener("click", () => {
-  familyPackSize = 0;
-  showFamilySelection();
-  showError("");
-  guests.focus();
-});
 form.addEventListener("submit", async event => {
   event.preventDefault();
   if (sending || fields.disabled) return;
@@ -235,57 +134,37 @@ form.addEventListener("submit", async event => {
     contact.reportValidity();
     return;
   }
-  if (details.note.length > maxNoteLength) {
-    showError("Shorten your notes before sending your request.");
-    notes.focus();
-    return;
-  }
   const signature = JSON.stringify(details);
   if (pending?.signature !== signature) pending = { signature, id: crypto.randomUUID() };
   sending = true;
   fields.disabled = true;
-  submit.textContent = t("Preparing…");
+  form.setAttribute("aria-busy", "true");
+  submit.textContent = t("Sending…");
   try {
-    const response = await getJson("/api/catering" + languageQuery, {
+    const response = await getJson("/api/events" + languageQuery, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...details, requestId: pending.id }),
     });
-    showResult(response, details);
+    showResult(response.order);
   } catch (error) {
     showError(error.message === "Failed to fetch" ? "Something went wrong. Please try again." : error.message);
   } finally {
     sending = false;
     fields.disabled = false;
-    submit.textContent = t("Prepare catering request");
+    form.removeAttribute("aria-busy");
+    submit.textContent = t("Send event request");
   }
 });
 
-select("#catering-copy").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(message.value);
-    copyStatus.textContent = t("Message copied.");
-  } catch {
-    message.focus();
-    message.select();
-    copyStatus.textContent = t("Select and copy the message to send it.");
-  }
-});
-
-function resetRequest() {
+select("#catering-reset").addEventListener("click", () => {
   pending = undefined;
-  familyPackSize = 0;
   result.hidden = true;
   form.hidden = false;
   form.reset();
   setDateMinimum();
-  showFamilySelection();
   showError("");
-  updateChannels();
-}
-
-select("#catering-reset").addEventListener("click", () => {
-  resetRequest();
+  updateAvailability();
   select("#catering-name").focus();
 });
 
@@ -302,7 +181,7 @@ function trackVisit() {
       body: JSON.stringify({ sessionId, referrer, source: source.slice(0, 100) }),
     }).catch(() => {});
   } catch {
-    // Visitor statistics do not block catering requests.
+    // Visitor statistics do not block event requests.
   }
 }
 
@@ -317,18 +196,20 @@ async function initialize() {
     dictionary = localized;
     applyTranslations();
   }
-  showFamilySelection();
   showAvailability("Checking request availability…");
   const data = await store;
   if (!data.settings) {
-    showAvailability("We couldn’t load the catering form. Refresh the page to try again.");
+    showAvailability("We couldn’t load the event form. Refresh the page to try again.");
     return;
   }
   settings = data.settings;
   showStoreDetails();
-  showFamilyPacks();
-  updateChannels();
+  updateAvailability();
   trackVisit();
 }
 
-void initialize();
+if (location.hash === "#family-orders") {
+  location.replace((languagePrefix || "/") + location.search + "#family-orders");
+} else {
+  void initialize();
+}
