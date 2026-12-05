@@ -341,6 +341,84 @@ const categories = {
       included: 'Նուռ և կանաչիներ',
     }),
   ],
+  'Ready to Cook': [
+    dish('ready-ishli-kufta', {
+      name: 'Ishli Kufta (Ready to Cook)',
+      description: 'Traditional Armenian stuffed kufta, shaped and ready to cook at home.',
+    }, {
+      name: 'Ишли-кюфта (полуфабрикат)',
+      description: 'Традиционная армянская кюфта с начинкой, сформованная для приготовления дома.',
+    }, {
+      name: 'Իշլի քյուֆթա (եփելու համար)',
+      description: 'Միջուկով հայկական քյուֆթա՝ ձևավորված ու պատրաստ տանը եփելու համար։',
+    }),
+    dish('pelmeni', {
+      name: 'Pelmeni',
+      description: 'Classic filled dumplings, ready to cook at home.',
+    }, {
+      name: 'Пельмени',
+      description: 'Классические пельмени для домашнего приготовления.',
+    }, {
+      name: 'Պելմենի',
+      description: 'Դասական պելմենի՝ տանը եփելու համար։',
+    }),
+    dish('khinkali', {
+      name: 'Khinkali',
+      description: 'Georgian-style pleated dumplings, ready to cook at home.',
+    }, {
+      name: 'Хинкали',
+      description: 'Грузинские хинкали с традиционными складками, готовые к варке.',
+    }, {
+      name: 'Խինկալի',
+      description: 'Վրացական ծալքավոր խինկալի՝ պատրաստ տանը եփելու համար։',
+    }),
+    dish('pasuts-tolma', {
+      name: 'Pasuts Tolma',
+      description: 'Traditional Armenian plant-based tolma rolls with a legume filling.',
+      included: 'Legume filling',
+    }, {
+      name: 'Пасуц-толма',
+      description: 'Традиционная армянская постная толма с начинкой из бобовых.',
+      included: 'Начинка из бобовых',
+    }, {
+      name: 'Պասուց տոլմա',
+      description: 'Ավանդական հայկական պասուց տոլմա՝ ընդեղենի միջուկով։',
+      included: 'Ընդեղենի միջուկ',
+    }),
+    dish('chicken-kyiv-cutlets', {
+      name: 'Chicken Kyiv Cutlets',
+      description: 'Chicken cutlets in the Kyiv style, ready to cook at home.',
+      included: 'Chicken',
+    }, {
+      name: 'Котлеты по-киевски',
+      description: 'Куриные котлеты по-киевски для приготовления дома.',
+      included: 'Курица',
+    }, {
+      name: 'Կիևյան կոտլետներ',
+      description: 'Հավի կիևյան կոտլետներ՝ տանը պատրաստելու համար։',
+      included: 'Հավի միս',
+    }),
+    dish('blinchiki', {
+      name: 'Blinchiki',
+      description: 'Thin rolled crêpes prepared for cooking at home.',
+    }, {
+      name: 'Блинчики',
+      description: 'Тонкие свёрнутые блинчики для приготовления дома.',
+    }, {
+      name: 'Նրբաբլիթներ (բլինչիկներ)',
+      description: 'Բարակ փաթաթված նրբաբլիթներ՝ տանը պատրաստելու համար։',
+    }),
+    dish('tatar-boraki', {
+      name: 'Tatar Boraki',
+      description: 'Wide pieces of dough for the traditional Armenian dish, ready to cook at home.',
+    }, {
+      name: 'Татар-бораки',
+      description: 'Широкие кусочки теста для традиционного армянского блюда, готовые к варке.',
+    }, {
+      name: 'Թաթարի բորակի',
+      description: 'Խմորի լայն կտորներ՝ հայկական ավանդական ուտեստը տանը պատրաստելու համար։',
+    }),
+  ],
 }
 
 export const STARTER_MENU = Object.entries(categories)

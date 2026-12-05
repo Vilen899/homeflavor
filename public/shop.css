@@ -102,7 +102,7 @@ html[lang="hy"] :is(.section-intro h2, .kitchen-copy h2, .order-layout h2) { fon
 .filter { display: inline-grid; place-items: center; min-height: 44px; padding: 7px 17px; border: 1px solid #dfd0c2; border-radius: 30px; background: transparent; font-size: .92rem; font-weight: 600; }
 .filter:hover { background: var(--soft); }
 .filter[aria-pressed="true"] { color: var(--paper); border-color: var(--wine); background: var(--wine); }
-.menu-search { position: relative; display: flex; align-items: center; min-width: 0; }
+.menu-search { position: relative; display: flex; flex: 0 0 auto; align-items: center; min-width: 0; }
 .menu-search .icon { position: absolute; left: 13px; pointer-events: none; color: var(--rust); }
 .menu-search input { width: clamp(175px, 22vw, 270px); min-height: 44px; padding: 7px 11px 7px 40px; border: 1px solid #dfd0c2; border-radius: 30px; color: var(--ink); background: var(--paper); }
 .menu-search input::placeholder { color: var(--muted); opacity: 1; }

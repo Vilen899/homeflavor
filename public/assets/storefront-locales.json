@@ -218,7 +218,8 @@
       "Desserts": "Աղանդեր",
       "Bakery & Desserts": "Թխվածքներ և աղանդեր",
       "Breads": "Հացատեսակներ",
-      "Sides": "Խավարտներ"
+      "Sides": "Խավարտներ",
+      "Ready to Cook": "Կիսաֆաբրիկատներ"
     },
     "dishes": {
       "khorovats": {
@@ -512,7 +513,8 @@
       "Desserts": "Десерты",
       "Bakery & Desserts": "Выпечка и десерты",
       "Breads": "Хлеб",
-      "Sides": "Гарниры"
+      "Sides": "Гарниры",
+      "Ready to Cook": "Полуфабрикаты"
     },
     "dishes": {
       "khorovats": {

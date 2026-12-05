@@ -23,7 +23,9 @@ const maxDistinctItems = 30;
 const defaultDeliveryCities = ["Sunland", "Sylmar", "Shadow Hills", "Tujunga", "Burbank", "Glendale"];
 const defaultLocalMinimumCents = 5000;
 const defaultOtherMinimumCents = 10000;
-const menuCategoryOrder = ["Mains", "Bakery & Desserts", "Breads", "Sides"];
+const readyToCookCategory = "Ready to Cook";
+const readyToCookAnchor = "ready-to-cook";
+const menuCategoryOrder = ["Mains", "Bakery & Desserts", "Breads", "Sides", readyToCookCategory];
 
 const cartTrigger = select("#open-cart");
 const drawer = select("#cart-drawer");
@@ -309,6 +311,7 @@ function renderMenu(items) {
   menuTools.hidden = !items.length;
   menuGrid.replaceChildren(...categories.map((category, index) => {
     const group = make("section", "menu-group");
+    if (category === readyToCookCategory) group.id = readyToCookAnchor;
     const heading = make("h3", "menu-group-title", categoryName(category));
     heading.id = "menu-category-" + (index + 1);
     group.setAttribute("aria-labelledby", heading.id);
@@ -426,6 +429,7 @@ function showMenuMessage(message) {
 }
 
 async function loadStore() {
+  const firstLoad = storeStatus === "loading";
   const store = api("/api/store" + languageQuery).then((value) => ({ value }), () => ({}));
   await loadLocale();
   try {
@@ -447,6 +451,9 @@ async function loadStore() {
     showMenuMessage(t("The current menu couldn’t be loaded. Refresh this page to try again."));
   }
   renderCart();
+  if (firstLoad && location.hash === "#" + readyToCookAnchor) {
+    document.getElementById(readyToCookAnchor)?.scrollIntoView({ behavior: "instant" });
+  }
 }
 
 function hasLiveChannel(channel) {

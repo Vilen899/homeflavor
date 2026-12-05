@@ -1044,8 +1044,10 @@ function deliveryArea(settings) {
   return settings.deliveryArea || settings.deliveryCities.join(', ') || [settings.city, settings.state].filter(Boolean).join(', ')
 }
 
+const READY_TO_COOK_CATEGORY = 'Ready to Cook'
+
 function menuGroups(items) {
-  const groups = new Map(['Mains', 'Bakery & Desserts', 'Breads', 'Sides'].map((category) => [category, []]))
+  const groups = new Map(['Mains', 'Bakery & Desserts', 'Breads', 'Sides', READY_TO_COOK_CATEGORY].map((category) => [category, []]))
   for (const item of items) {
     const category = ['Bakery', 'Desserts'].includes(item.category) ? 'Bakery & Desserts' : item.category
     if (!groups.has(category)) groups.set(category, [])
@@ -1156,7 +1158,8 @@ function menuMarkup(items, dictionary) {
   return menuGroups(items).map(([category, dishes], index) => {
     const headingId = 'menu-category-' + (index + 1)
     const label = escapeMarkup(dictionary.categories?.[category] || category)
-    return `<section class="menu-group" data-category="${escapeMarkup(category)}" aria-labelledby="${headingId}">
+    const anchor = category === READY_TO_COOK_CATEGORY ? ' id="ready-to-cook"' : ''
+    return `<section class="menu-group"${anchor} data-category="${escapeMarkup(category)}" aria-labelledby="${headingId}">
       <h3 class="menu-group-title" id="${headingId}">${label}</h3>
       <div class="menu-grid">${dishes.map((item) => menuCardMarkup(item, category, ui)).join('\n')}</div>
     </section>`
