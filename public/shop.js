@@ -26,6 +26,8 @@ const defaultOtherMinimumCents = 10000;
 const readyToCookCategory = "Ready to Cook";
 const readyToCookAnchor = "ready-to-cook";
 const menuCategoryOrder = ["Mains", "Bakery & Desserts", "Breads", "Sides", readyToCookCategory];
+const choiceGroupLabels = { grill: "Grill", khachapuri: "Khachapuri", salad: "Salads" };
+const staleFamilySelection = "A saved family pack selection is no longer available. Customize the pack again.";
 
 const cartTrigger = select("#open-cart");
 const drawer = select("#cart-drawer");
@@ -41,6 +43,8 @@ const submitOrder = select("#submit-order");
 const continueOrder = select("#continue-order");
 const menuGrid = select("#menu-grid");
 const familyPackGrid = select("#family-pack-grid");
+const familyBuilder = select("#family-builder");
+const familyBuilderForm = select("#family-builder-form");
 const menuFilters = select("#menu-filters");
 const menuTools = select("#menu-tools");
 const menuSearch = select("#menu-search");
@@ -63,9 +67,15 @@ const initialFamilyPacks = selectAll(".family-pack-card", familyPackGrid).map((c
   size: Number(card.dataset.size),
   name: select(".family-pack-name", card).textContent,
   included: card.dataset.included,
+  image: select("img", card)?.getAttribute("src") || "",
   priceCents: Number(card.dataset.price),
   available: !card.hasAttribute("data-unavailable"),
 }));
+const initialChoiceData = select("#family-choice-data")?.content;
+let familyChoiceGroups = initialChoiceData ? selectAll("[data-family-choice-group]", initialChoiceData).map((group) => ({
+  key: group.dataset.familyChoiceGroup,
+  options: selectAll("option", group).map((option) => ({ id: option.value, name: option.textContent })),
+})) : [];
 
 let activeCategory = "";
 let settings;
@@ -77,6 +87,8 @@ let lastRequest;
 let resultReady = false;
 let submittingOrder = false;
 let serverDeliveryMinimum;
+let builderPackId;
+let removedFamilySelection = false;
 
 function t(key, values = {}) {
   return (dictionary[key] || key).replace(/\{(\w+)\}/g, (placeholder, name) => values[name] ?? placeholder);
@@ -115,8 +127,8 @@ function renderDeliveryPolicy() {
   }));
 }
 
-function subtotalCents() {
-  return [...cart].reduce((total, [id, quantity]) => total + (orderableItem(id)?.priceCents ?? 0) * quantity, 0);
+function subtotalCents(lines = activeCartLines()) {
+  return lines.reduce((total, { item, quantity }) => total + item.priceCents * quantity, 0);
 }
 
 function updateDeliveryEstimate(total = subtotalCents()) {
@@ -200,8 +212,11 @@ function icon(name) {
 function readCart() {
   try {
     const saved = JSON.parse(localStorage.getItem(cartKey) || "[]");
-    return new Map(saved.filter(([id, quantity]) => typeof id === "string" &&
-      Number.isInteger(quantity) && quantity > 0 && quantity <= maxQuantity));
+    return new Map(saved.filter(([key, quantity]) => typeof key === "string" &&
+      Number.isInteger(quantity) && quantity > 0 && quantity <= maxQuantity).map(([key, quantity]) => {
+      const { id, choices } = parseCartKey(key);
+      return [makeCartKey(id, choices), quantity];
+    }));
   } catch {
     return new Map();
   }
@@ -220,10 +235,43 @@ function orderableItem(id) {
   return item?.pricePending || item?.available === false ? undefined : item;
 }
 
-function changeQuantity(id, quantity) {
-  if (quantity > maxQuantity || !orderableItem(id)) return;
-  if (quantity > 0) cart.set(id, quantity);
-  else cart.delete(id);
+function makeCartKey(id, choices = {}) {
+  const params = new URLSearchParams(Object.entries(choices));
+  params.sort();
+  const encoded = params.toString();
+  return encoded ? id + "?" + encoded : id;
+}
+
+function parseCartKey(key) {
+  const [id, encoded] = key.split("?", 2);
+  return { id, choices: encoded ? Object.fromEntries(new URLSearchParams(encoded)) : undefined };
+}
+
+function selectedFamilyOptions(choices) {
+  return Object.entries(choices || {}).map(([key, id]) => ({
+    key,
+    option: familyChoiceGroups.find((group) => group.key === key)?.options.find((option) => option.id === id),
+  }));
+}
+
+function resolveCartLine(key) {
+  const { id, choices } = parseCartKey(key);
+  const item = orderableItem(id);
+  if (!item || (choices && (!item.size || selectedFamilyOptions(choices).some(({ option }) => !option)))) return;
+  return { key, id, choices, item };
+}
+
+function activeCartLines() {
+  return [...cart].flatMap(([key, quantity]) => {
+    const line = resolveCartLine(key);
+    return line ? [{ ...line, quantity }] : [];
+  });
+}
+
+function changeQuantity(key, quantity) {
+  if (quantity > maxQuantity || !resolveCartLine(key)) return;
+  if (quantity > 0) cart.set(key, quantity);
+  else cart.delete(key);
   resultReady = false;
   saveCart();
   renderCart();
@@ -287,16 +335,71 @@ function renderFamilyPacks(packs) {
   }
   familyPackGrid.replaceChildren(...packs.map((pack) => {
     const card = make("article", "family-pack-card");
+    const body = make("div", "family-pack-body");
     const bottom = make("div", "card-bottom");
-    card.append(make("h3", "family-pack-name", pack.name));
+    if (pack.image) {
+      const photo = make("img", "family-pack-photo");
+      photo.src = pack.image;
+      photo.alt = t("Illustrative photo of {name}", { name: pack.name });
+      photo.width = 760;
+      photo.height = 570;
+      photo.decoding = "async";
+      photo.loading = "lazy";
+      card.append(photo);
+    }
+    body.append(make("h3", "family-pack-name", pack.name));
     if (pack.included) {
-      card.append(make("p", "family-pack-included", t("Includes {items}", { items: pack.included })));
+      body.append(make("p", "family-pack-included", t("Includes {items}", { items: pack.included })));
     }
     bottom.append(make("span", "price", price(pack.priceCents)));
     bottom.append(pack.available ? makeAddButton(pack) : make("span", "price-pending", t("Unavailable")));
-    card.append(bottom);
+    body.append(bottom);
+    if (pack.available && familyChoiceGroups.length) {
+      const customize = make("button", "button button-outline family-pack-customize", t("Customize pack"));
+      customize.type = "button";
+      customize.dataset.customizePack = pack.id;
+      customize.setAttribute("aria-haspopup", "dialog");
+      customize.setAttribute("aria-label", t("Customize {name}", { name: pack.name }));
+      body.append(customize);
+    }
+    card.append(body);
     return card;
   }));
+}
+
+function renderBuilderChoices() {
+  select("#family-builder-choices").replaceChildren(...familyChoiceGroups.map((group) => {
+    const label = make("label");
+    const choices = make("select");
+    choices.name = group.key;
+    const standard = make("option", "", t("Keep standard selection"));
+    standard.value = "";
+    choices.append(standard, ...group.options.map((option) => {
+      const choice = make("option", "", option.name);
+      choice.value = option.id;
+      return choice;
+    }));
+    label.append(make("span", "field-label", t(choiceGroupLabels[group.key] || group.key)), choices);
+    return label;
+  }));
+}
+
+function showBuilderNotice(message) {
+  const notice = select("#family-builder-notice");
+  notice.textContent = message;
+  notice.hidden = !message;
+}
+
+function openFamilyBuilder(id) {
+  const pack = orderableItem(id);
+  if (!pack?.size || !familyChoiceGroups.length) return;
+  builderPackId = id;
+  select("#family-builder-pack-name").textContent = pack.name;
+  select("#family-builder-pack-price").textContent = price(pack.priceCents);
+  showBuilderNotice("");
+  renderBuilderChoices();
+  familyBuilder.showModal();
+  select("select", familyBuilder)?.focus();
 }
 
 function searchKey(value) {
@@ -472,8 +575,13 @@ async function loadStore() {
     storeStatus = "ready";
     const items = response.items.filter((item) => item.available);
     const packs = Array.isArray(settings.familyPacks) ? settings.familyPacks : [];
+    familyChoiceGroups = Array.isArray(settings.familyChoiceGroups) ? settings.familyChoiceGroups : [];
     currentItems = new Map([...items, ...packs].map((item) => [item.id, item]));
-    cart = new Map([...cart].filter(([id]) => orderableItem(id)));
+    cart = new Map([...cart].filter(([key]) => {
+      if (resolveCartLine(key)) return true;
+      if (parseCartKey(key).choices) removedFamilySelection = true;
+      return false;
+    }));
     saveCart();
     applySettings();
     renderDeliveryPolicy();
@@ -526,12 +634,12 @@ function updateCartNotice() {
   }
 }
 
-function quantityButton(item, type, quantity, disabled) {
+function quantityButton(item, key, type, quantity, disabled) {
   const label = type === "plus" ? "Increase {name} quantity" : quantity === 0 ? "Remove {name}" : "Decrease {name} quantity";
   const button = make("button");
   button.type = "button";
   button.dataset.quantity = String(quantity);
-  button.dataset.itemId = item.id;
+  button.dataset.itemId = key;
   button.dataset.direction = type;
   button.setAttribute("aria-label", t(label, { name: item.name }));
   button.disabled = disabled;
@@ -539,29 +647,42 @@ function quantityButton(item, type, quantity, disabled) {
   return button;
 }
 
-function makeCartLine(item, quantity) {
+function makeCartLine({ item, choices, key, quantity }) {
   const row = make("div", "cart-line");
   const copy = make("div");
   copy.append(make("h3", "", item.name));
   if (item.size && item.included) {
-    copy.append(make("p", "cart-pack-included", t("Includes {items}", { items: item.included })));
+    const label = choices ? "Standard pack includes {items}" : "Includes {items}";
+    copy.append(make("p", "cart-pack-included", t(label, { items: item.included })));
+  }
+  if (choices) {
+    const selections = make("ul", "cart-pack-choices");
+    for (const { key, option } of selectedFamilyOptions(choices)) {
+      selections.append(make("li", "", t("{group}: {choice}", {
+        group: t(choiceGroupLabels[key] || key),
+        choice: option.name,
+      })));
+    }
+    copy.append(selections);
   }
   copy.append(make("p", "", price(item.priceCents * quantity)));
   const controls = make("div", "quantity");
   controls.append(
-    quantityButton(item, "minus", quantity - 1, false),
+    quantityButton(item, key, "minus", quantity - 1, false),
     make("output", "", quantity),
-    quantityButton(item, "plus", quantity + 1, quantity >= maxQuantity),
+    quantityButton(item, key, "plus", quantity + 1, quantity >= maxQuantity),
   );
   row.append(copy, controls);
   return row;
 }
 
-function showCardQuantities() {
+function showCardQuantities(entries) {
+  const totals = new Map();
+  for (const { id, quantity } of entries) totals.set(id, (totals.get(id) || 0) + quantity);
   for (const button of selectAll("[data-add]", select("#main"))) {
     const id = button.dataset.add;
     const item = currentItems.get(id);
-    const count = cart.get(id) || 0;
+    const count = totals.get(id) || 0;
     let quantity = select(".dish-quantity", button.parentElement);
     if (!quantity) {
       quantity = make("span", "dish-quantity");
@@ -577,9 +698,9 @@ function showCardQuantities() {
 }
 
 function renderCart() {
-  const entries = [...cart].filter(([id]) => orderableItem(id));
-  const count = entries.reduce((number, [, quantity]) => number + quantity, 0);
-  const total = subtotalCents();
+  const entries = activeCartLines();
+  const count = entries.reduce((number, { quantity }) => number + quantity, 0);
+  const total = subtotalCents(entries);
   select("#cart-count").textContent = count;
   cartTrigger.classList.toggle("has-items", Boolean(count));
   cartTrigger.setAttribute("aria-label", t(count === 1 ? "Cart, {count} item" : "Cart, {count} items", { count }));
@@ -593,11 +714,14 @@ function renderCart() {
   select("#cart-empty").hidden = Boolean(count);
   select("#browse-menu").hidden = Boolean(count);
   select("#cart-summary").hidden = !count;
+  const familyNotice = select("#cart-family-notice");
+  familyNotice.hidden = !removedFamilySelection;
+  familyNotice.textContent = removedFamilySelection ? t(staleFamilySelection) : "";
   continueOrder.disabled = !canOrder() || storeStatus !== "ready";
   updateCartNotice();
   updateDeliveryEstimate(total);
-  cartList.replaceChildren(...entries.map(([id, quantity]) => makeCartLine(currentItems.get(id), quantity)));
-  showCardQuantities();
+  cartList.replaceChildren(...entries.map(makeCartLine));
+  showCardQuantities(entries);
 }
 
 function setDrawerPanel(panel) {
@@ -698,25 +822,48 @@ select("#clear-menu-filters").addEventListener("click", () => {
   menuSearch.focus();
 });
 
+function addToCart(item, choices) {
+  const key = makeCartKey(item.id, choices);
+  const quantity = cart.get(key) || 0;
+  if (!quantity && cart.size >= maxDistinctItems) {
+    return t("Your cart can hold up to {count} different dishes.", { count: maxDistinctItems });
+  }
+  if (quantity >= maxQuantity) {
+    return t("You’ve reached the quantity limit for {name}.", { name: item.name });
+  }
+  changeQuantity(key, quantity + 1);
+  notify(t("{name} added to cart.", { name: item.name }));
+}
+
 function handleAddItem(event) {
   const button = event.target.closest("[data-add]");
   if (!button) return;
   const item = orderableItem(button.dataset.add);
   if (!item) return;
-  const quantity = cart.get(item.id) || 0;
-  if (!quantity && cart.size >= maxDistinctItems) {
-    notify(t("Your cart can hold up to {count} different dishes.", { count: maxDistinctItems }));
-    return;
-  }
-  if (quantity >= maxQuantity) {
-    notify(t("You’ve reached the quantity limit for {name}.", { name: item.name }));
-    return;
-  }
-  changeQuantity(item.id, quantity + 1);
-  notify(t("{name} added to cart.", { name: item.name }));
+  const error = addToCart(item);
+  if (error) notify(error);
 }
 menuGrid.addEventListener("click", handleAddItem);
-familyPackGrid.addEventListener("click", handleAddItem);
+familyPackGrid.addEventListener("click", (event) => {
+  const customize = event.target.closest("[data-customize-pack]");
+  if (customize) openFamilyBuilder(customize.dataset.customizePack);
+  else handleAddItem(event);
+});
+select("#close-family-builder").addEventListener("click", () => familyBuilder.close());
+familyBuilderForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const choices = Object.fromEntries([...new FormData(familyBuilderForm)].filter(([, value]) => value));
+  const line = resolveCartLine(makeCartKey(builderPackId, choices));
+  if (!line) {
+    renderBuilderChoices();
+    showBuilderNotice(t(staleFamilySelection));
+    return;
+  }
+  removedFamilySelection = false;
+  const error = addToCart(line.item, line.choices);
+  if (error) showBuilderNotice(error);
+  else familyBuilder.close();
+});
 
 cartList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-quantity]");
@@ -806,7 +953,7 @@ checkoutForm.addEventListener("submit", async (event) => {
   }
 
   const order = {
-    items: [...cart].map(([id, quantity]) => ({ id, quantity })),
+    items: activeCartLines().map(({ id, quantity, choices }) => ({ id, quantity, ...(choices ? { choices } : {}) })),
     channel,
     name,
     contact,
@@ -824,10 +971,11 @@ checkoutForm.addEventListener("submit", async (event) => {
   try {
     const result = await post("/api/orders" + languageQuery, { ...order, requestId: lastRequest.id });
     if (!result.order || typeof result.message !== "string") throw new Error("The order couldn’t be loaded. Please retry.");
-    for (const { id, quantity } of order.items) {
-      const remaining = (cart.get(id) || 0) - quantity;
-      if (remaining > 0) cart.set(id, remaining);
-      else cart.delete(id);
+    for (const { id, quantity, choices } of order.items) {
+      const key = makeCartKey(id, choices);
+      const remaining = (cart.get(key) || 0) - quantity;
+      if (remaining > 0) cart.set(key, remaining);
+      else cart.delete(key);
     }
     saveCart();
     checkoutForm.reset();
@@ -840,7 +988,7 @@ checkoutForm.addEventListener("submit", async (event) => {
       serverDeliveryMinimum = { city: cityKey(deliveryCity), cents: error.minimumCents };
       setCheckoutError(t("Below the delivery minimum for this city."));
       if (!updateDeliveryEstimate()) await loadStore();
-    } else if (error.code === "menu_price_pending") {
+    } else if (error.code === "menu_price_pending" || error.code === "family_choice_unavailable") {
       await loadStore();
       setCheckoutError(t("The menu changed. Go back to review your cart."));
     } else {

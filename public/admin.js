@@ -13,6 +13,7 @@ const deliveryMinimumFields = ['localDeliveryMinimumCents', 'otherDeliveryMinimu
 const translationLanguages = ['hy', 'ru'];
 const familyPackSizes = [5, 10, 20];
 const familyPackLanguages = ['en', ...translationLanguages];
+const familyChoiceLabels = { grill: 'Grill', khachapuri: 'Khachapuri', salad: 'Salad' };
 const suggestedDishCategories = ['Mains', 'Bakery & Desserts', 'Breads', 'Sides', 'Ready to Cook'];
 const views = ['overview', 'orders', 'menu', 'storefront', 'settings'];
 const settingsForm = $('#settings-form');
@@ -416,6 +417,19 @@ for (const button of $$('[data-order-kind]')) {
 $('#order-query').addEventListener('input', filterOrders);
 $('#order-status').addEventListener('change', filterOrders);
 
+function orderChoiceList(choices) {
+  if (!Array.isArray(choices)) return '';
+  const rows = choices.map(choice => {
+    const name = choice?.name || choice?.messageName;
+    if (!name) return '';
+    const key = typeof choice.key === 'string' ? choice.key : '';
+    const label = Object.hasOwn(familyChoiceLabels, key) ? familyChoiceLabels[key] : key.replace(/[-_]+/g, ' ').trim();
+    return '<div><dt>' + text(label || 'Selection') + '</dt><dd>' + text(name) + '</dd></div>';
+  }).join('');
+  return rows ? '<p class="order-line-choice-label">Selected substitutions</p>' +
+    '<dl class="order-line-choices" aria-label="Selected substitutions">' + rows + '</dl>' : '';
+}
+
 function showOrder(order) {
   activeOrder = order;
   const kind = orderKind(order);
@@ -438,7 +452,7 @@ function showOrder(order) {
   if (order.occasion) meta.push(['Occasion', order.occasion]);
   const lines = (order.items || []).map(item => {
     const bundle = item.included ? '<p class="order-line-included">' + text(item.included) + '</p>' : '';
-    return '<li><div>' + count.format(item.quantity) + ' × ' + text(item.name) + bundle +
+    return '<li><div>' + count.format(item.quantity) + ' × ' + text(item.name) + bundle + orderChoiceList(item.choices) +
       '</div><span>' + formatMoney(item.quantity * item.priceCents) + '</span></li>';
   }).join('');
   const summary = event ? '' : '<ul class="order-items">' + lines + '</ul><div class="order-total"><span>Order total</span><strong>' +

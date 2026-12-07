@@ -224,6 +224,11 @@ dialog::backdrop { background: #2a172bb2; }
 .order-items li > div { min-width: 0; overflow-wrap: anywhere; }
 .order-items li > span, .order-total strong { white-space: nowrap; }
 .order-line-included { margin-top: .25rem; color: var(--muted); font-size: .84rem; white-space: pre-line; }
+.order-line-choice-label { margin: .45rem 0 .15rem; font-size: .84rem; font-weight: 600; }
+.order-line-choices { display: grid; gap: .15rem; margin: 0; font-size: .84rem; }
+.order-line-choices > div { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: .45rem; }
+.order-line-choices dt { color: var(--muted); font-weight: 600; }
+.order-line-choices dd { margin: 0; }
 .order-total { margin-bottom: .85rem; }
 .quote-field { margin-top: .85rem; }
 

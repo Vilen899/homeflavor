@@ -222,7 +222,23 @@
       "Planning a party or celebration? Tell us the date, guest count, and delivery ZIP code for a quote.": "Խնջո՞ւյք կամ տո՞ն եք կազմակերպում։ Նշեք օրը, հյուրերի քանակը և առաքման փոստային ինդեքսը՝ գնառաջարկ ստանալու համար։",
       "Send your order on this website or choose WhatsApp, email, or Instagram.": "Պատվերն ուղարկեք այստեղ՝ կայքում, կամ ընտրեք WhatsApp-ը, էլ. փոստը կամ Instagram-ը։",
       "The family packs will be updated soon.": "Ընտանեկան հավաքածուների ցանկը շուտով կթարմացվի։",
-      "Your order goes directly to the kitchen. They’ll contact you to confirm.": "Պատվերն անմիջապես կհասնի խոհանոցին։ Այնտեղից կկապվեն ձեզ հետ՝ պատվերը հաստատելու համար։"
+      "Your order goes directly to the kitchen. They’ll contact you to confirm.": "Պատվերն անմիջապես կհասնի խոհանոցին։ Այնտեղից կկապվեն ձեզ հետ՝ պատվերը հաստատելու համար։",
+      "Choose a valid family pack option.": "Ընտրեք ընտանեկան հավաքածուի հասանելի տարբերակներից մեկը։",
+      "A selected family pack option is no longer available. Choose another option and try again.": "Ընտանեկան հավաքածուի ընտրված տարբերակներից մեկն այլևս հասանելի չէ։ Ընտրեք մեկ այլ տարբերակ և նորից փորձեք։",
+      "Customize pack": "Ընտրել հավաքածուի կազմը",
+      "Customize your family pack": "Ընտրեք ընտանեկան հավաքածուի կազմը",
+      "Choose a dish in each group or keep the standard selection.": "Յուրաքանչյուր բաժնում ընտրեք մեկ ուտեստ կամ թողեք ստանդարտ տարբերակը։",
+      "Keep standard selection": "Թողնել ստանդարտ տարբերակը",
+      "Standard pack includes {items}": "Ստանդարտ հավաքածուում ներառված է {items}",
+      "Customize {name}": "Փոխել հավաքածուի կազմը՝ {name}",
+      "Grill": "Խորոված",
+      "Khachapuri": "Խաչապուրի",
+      "Salads": "Աղցաններ",
+      "Add pack to cart": "Դնել հավաքածուն զամբյուղում",
+      "Close pack customization": "Փակել հավաքածուի ընտրության պատուհանը",
+      "Illustrative photo of {name}": "Օրինակային լուսանկար՝ {name}",
+      "A saved family pack selection is no longer available. Customize the pack again.": "Ընտանեկան հավաքածուի պահված տարբերակն այլևս հասանելի չէ։ Կրկին ընտրեք հավաքածուի կազմը։",
+      "{group}: {choice}": "{group}՝ {choice}"
     },
     "categories": {
       "Mains": "Հիմնական ուտեստներ",
@@ -303,7 +319,11 @@
       "cateringGreeting": "Բարև ձեզ, {brand}։ Ցանկանում եմ ուտեստներ պատվիրել իմ միջոցառման համար։ Հայտի համարը՝ {number}։",
       "cateringSubject": "Միջոցառման պատվերի հայտ {number}",
       "deliveryCity": "Առաքման քաղաքը՝ {city}",
-      "freeDelivery": "Առաքում՝ անվճար"
+      "freeDelivery": "Առաքում՝ անվճար",
+      "familyChoiceGrill": "Խորոված՝ {name}",
+      "familyChoiceKhachapuri": "Խաչապուրի՝ {name}",
+      "familyChoiceSalad": "Աղցան՝ {name}",
+      "familyChoiceHeading": "Ընտրված փոխարինումները՝"
     },
     "familyPacks": {
       "name": "Ընտանեկան հավաքածու՝ {size} հոգու համար",
@@ -533,7 +553,23 @@
       "Planning a party or celebration? Tell us the date, guest count, and delivery ZIP code for a quote.": "Планируете вечеринку или торжество? Укажите дату, количество гостей и почтовый индекс доставки, чтобы мы рассчитали стоимость.",
       "Send your order on this website or choose WhatsApp, email, or Instagram.": "Отправьте заказ прямо на сайте или выберите WhatsApp, почту или Instagram.",
       "The family packs will be updated soon.": "Список семейных наборов скоро обновится.",
-      "Your order goes directly to the kitchen. They’ll contact you to confirm.": "Заказ поступит прямо на кухню. С вами свяжутся для подтверждения."
+      "Your order goes directly to the kitchen. They’ll contact you to confirm.": "Заказ поступит прямо на кухню. С вами свяжутся для подтверждения.",
+      "Choose a valid family pack option.": "Выберите доступный вариант для семейного набора.",
+      "A selected family pack option is no longer available. Choose another option and try again.": "Один из выбранных вариантов семейного набора больше недоступен. Выберите другой и попробуйте ещё раз.",
+      "Customize pack": "Выбрать состав набора",
+      "Customize your family pack": "Соберите семейный набор",
+      "Choose a dish in each group or keep the standard selection.": "Выберите по одному блюду в каждой группе или оставьте стандартный состав.",
+      "Keep standard selection": "Оставить стандартный вариант",
+      "Standard pack includes {items}": "В стандартный набор входит {items}",
+      "Customize {name}": "Изменить состав набора «{name}»",
+      "Grill": "Блюда на углях",
+      "Khachapuri": "Хачапури",
+      "Salads": "Салаты",
+      "Add pack to cart": "Добавить набор в корзину",
+      "Close pack customization": "Закрыть выбор состава набора",
+      "Illustrative photo of {name}": "Иллюстративное фото: {name}",
+      "A saved family pack selection is no longer available. Customize the pack again.": "Сохранённый вариант семейного набора больше недоступен. Выберите состав набора заново.",
+      "{group}: {choice}": "{group}: {choice}"
     },
     "categories": {
       "Mains": "Основные блюда",
@@ -614,7 +650,11 @@
       "cateringGreeting": "Здравствуйте, {brand}! Хочу заказать блюда для мероприятия. Номер заявки {number}.",
       "cateringSubject": "Заявка на заказ для мероприятия {number}",
       "deliveryCity": "Город доставки: {city}",
-      "freeDelivery": "Доставка: бесплатно"
+      "freeDelivery": "Доставка: бесплатно",
+      "familyChoiceGrill": "Блюдо на углях: {name}",
+      "familyChoiceKhachapuri": "Хачапури: {name}",
+      "familyChoiceSalad": "Салат: {name}",
+      "familyChoiceHeading": "Выбранные замены:"
     },
     "familyPacks": {
       "name": "Семейный набор на {size} человек",

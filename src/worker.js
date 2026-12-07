@@ -2,12 +2,18 @@ const FAMILY_PACK_PRICES = { 5: 11900, 10: 21900, 20: 41900 }
 const FAMILY_PACK_SIZES = Object.keys(FAMILY_PACK_PRICES).map(Number)
 const FAMILY_PACK_NAME = 'Family Pack for {size}'
 const FAMILY_PACK_CONTENTS = 'A charcoal-grilled shish kebab assortment, cheese khachapuri, cooked khinkali, a selection of salads and homemade bread, portioned for {size} guests.'
+const FAMILY_CHOICE_OPTIONS = {
+  grill: ['khorovats', 'pork-shish-kebab', 'lamb-shish-kebab', 'chicken-shish-kebab', 'lula-kebab'],
+  khachapuri: ['cheese-khachapuri', 'meat-khachapuri'],
+  salad: ['meat-salad', 'stolichny-salad', 'beet-meat-salad', 'vegetable-salad', 'salad'],
+}
 const DEFAULT_FAMILY_PACKS = FAMILY_PACK_SIZES.map((size) => ({
   id: `family-pack-${size}`,
   size,
   name: interpolate(FAMILY_PACK_NAME, { size }),
   included: interpolate(FAMILY_PACK_CONTENTS, { size }),
   priceCents: FAMILY_PACK_PRICES[size],
+  image: `/assets/menu/family-pack-${size}.webp`,
   available: true,
   translations: {},
 }))
@@ -253,7 +259,9 @@ function presentedSettings(settings, env, forAdmin = false) {
 async function readStore(db, env, forAdmin = false) {
   const settings = await readSettings(db)
   const items = await readMenu(db, forAdmin)
-  return { settings: presentedSettings(settings, env, forAdmin), items }
+  const fields = presentedSettings(settings, env, forAdmin)
+  if (forAdmin) fields.familyChoiceGroups = familyChoiceGroups(items)
+  return { settings: fields, items }
 }
 
 function normalizeLanguage(value) {
@@ -291,23 +299,38 @@ function localizeFamilyPack(pack, language, dictionary) {
   }
 }
 
+function localizeMenuFields(item, language, dictionary, fields) {
+  return localizeFields(
+    item,
+    STARTER_MENU.find((initial) => initial.id === item.id),
+    dictionary.dishes?.[item.id],
+    language,
+    fields,
+  )
+}
+
+function familyChoiceGroups(items) {
+  const available = new Map(items.filter((item) => item.available).map((item) => [item.id, item]))
+  return Object.entries(FAMILY_CHOICE_OPTIONS).map(([key, ids]) => ({
+    key,
+    options: ids.map((id) => available.get(id)).filter(Boolean).map(({ id, name }) => ({ id, name })),
+  })).filter((group) => group.options.length)
+}
+
 function localizeStore({ settings, items }, language, dictionary) {
   const localizedSettings = localizeFields(
     settings, DEFAULT_SETTINGS, dictionary.settings, language,
     [...Object.keys(CONTENT_TRANSLATION_LIMITS), 'tagline', 'fulfillment'],
   )
+  const menuFields = Object.keys(MENU_TRANSLATION_LIMITS)
+  const localizedItems = items.map((item) => localizeMenuFields(item, language, dictionary, menuFields))
   return {
     settings: {
       ...localizedSettings,
       familyPacks: settings.familyPacks.map((pack) => localizeFamilyPack(pack, language, dictionary)),
+      familyChoiceGroups: familyChoiceGroups(localizedItems),
     },
-    items: items.map((item) => localizeFields(
-      item,
-      STARTER_MENU.find((initial) => initial.id === item.id),
-      dictionary.dishes?.[item.id],
-      language,
-      Object.keys(MENU_TRANSLATION_LIMITS),
-    )),
+    items: localizedItems,
   }
 }
 
@@ -603,7 +626,17 @@ function orderResponse(row, copy = {}) {
     lines.push(
       ...order.items.flatMap((item) => {
         const line = `${item.quantity} × ${item.messageName || item.name} — ${USD.format(item.priceCents * item.quantity / 100)}`
-        return item.included ? [line, `  ${item.messageIncluded || item.included}`] : [line]
+        const details = [line]
+        if (item.included) details.push(`  ${item.messageIncluded || item.included}`)
+        if (item.choices?.length) {
+          details.push(`  ${copy.familyChoiceHeading || 'Selected substitutions:'}`)
+          for (const choice of item.choices) {
+            const group = choice.key[0].toUpperCase() + choice.key.slice(1)
+            const template = copy[`familyChoice${group}`] || `${group}: {name}`
+            details.push(`  ${interpolate(template, { name: choice.messageName || choice.name })}`)
+          }
+        }
+        return details
       }),
       '',
       interpolate(copy.total || 'Total: {total}', { total: USD.format(order.totalCents / 100) }),
@@ -639,6 +672,25 @@ function orderResponse(row, copy = {}) {
     }
   }
   return { order, message, url }
+}
+
+function normalizeFamilyChoices(id, value) {
+  if (value === undefined) return null
+  const invalidChoice = () => new HttpError(400, 'Choose a valid family pack option.', { code: 'family_choice_invalid' })
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalidChoice()
+  const groups = Object.keys(value)
+  if (!groups.length) return null
+  if (!DEFAULT_FAMILY_PACKS.some((pack) => pack.id === id) ||
+      groups.some((key) => !Object.hasOwn(FAMILY_CHOICE_OPTIONS, key))) {
+    throw invalidChoice()
+  }
+  const choices = {}
+  for (const [key, options] of Object.entries(FAMILY_CHOICE_OPTIONS)) {
+    if (!Object.hasOwn(value, key)) continue
+    if (!options.includes(value[key])) throw invalidChoice()
+    choices[key] = value[key]
+  }
+  return choices
 }
 
 function normalizeOrder(data, kind) {
@@ -691,13 +743,18 @@ function normalizeOrder(data, kind) {
     if (!entry || typeof entry !== 'object') throw invalid('Choose a valid dish.')
     const id = boundedText(entry.id, 'Dish ID', 80, { required: true })
     const quantity = integer(entry.quantity, 'Quantity', 1, 99)
-    const total = (quantities.get(id) || 0) + quantity
+    const choices = normalizeFamilyChoices(id, entry.choices)
+    const lineKey = JSON.stringify([id, choices])
+    const total = (quantities.get(lineKey)?.[1] || 0) + quantity
     if (total > 99) throw invalid('Choose at most 99 portions of a dish.')
-    quantities.set(id, total)
+    quantities.set(lineKey, choices ? [id, total, choices] : [id, total])
   }
+  const selection = [...quantities.values()].sort(([left, , leftChoices], [right, , rightChoices]) =>
+    left.localeCompare(right) || JSON.stringify(leftChoices || {}).localeCompare(JSON.stringify(rightChoices || {})),
+  )
   return {
     ...common,
-    selection: [...quantities].sort(([left], [right]) => left.localeCompare(right)),
+    selection,
     ...(deliveryCity || deliveryZip || deliveryDate ? { fulfillment } : {}),
   }
 }
@@ -719,9 +776,32 @@ function familyPackLine(pack, quantity, language, dictionary) {
   }
 }
 
+function orderMessageName(item, language, dictionary) {
+  if (language === 'en') return item.name
+  return localizeMenuFields(
+    { id: item.id, name: item.name, translations: JSON.parse(item.translations || '{}') },
+    language,
+    dictionary,
+    ['name'],
+  ).name
+}
+
+function familyChoiceSnapshots(choices, dishes, language, dictionary) {
+  return Object.entries(choices).map(([key, id]) => {
+    const item = dishes.get(id)
+    if (!item) {
+      throw new HttpError(409, 'A selected family pack option is no longer available. Choose another option and try again.', {
+        code: 'family_choice_unavailable',
+      })
+    }
+    const messageName = orderMessageName(item, language, dictionary)
+    return { key, id, name: item.name, ...(messageName !== item.name ? { messageName } : {}) }
+  })
+}
+
 async function resolveDishPrices(db, selection, settings, language, dictionary) {
   const packs = new Map(settings.familyPacks.map((pack) => [pack.id, pack]))
-  const dishIds = selection.map(([id]) => id).filter((id) => !packs.has(id))
+  const dishIds = [...new Set(selection.flatMap(([id, , choices]) => packs.has(id) ? Object.values(choices || {}) : [id]))]
   const placeholders = dishIds.map(() => '?').join(', ')
   const { results } = dishIds.length
     ? await db.prepare(
@@ -729,24 +809,21 @@ async function resolveDishPrices(db, selection, settings, language, dictionary) 
     ).bind(...dishIds).all()
     : { results: [] }
   const dishes = new Map(results.map((item) => [item.id, item]))
-  return selection.map(([id, quantity]) => {
+  return selection.map(([id, quantity, choices]) => {
     const pack = packs.get(id)
-    if (pack) return familyPackLine(pack, quantity, language, dictionary)
+    if (pack) {
+      const line = familyPackLine(pack, quantity, language, dictionary)
+      if (choices) line.choices = familyChoiceSnapshots(choices, dishes, language, dictionary)
+      return line
+    }
     const item = dishes.get(id)
     if (!item) throw new HttpError(409, 'A dish is no longer available. Check the menu and try again.')
     if (item.price_pending) {
       throw new HttpError(409, 'A dish in your cart is waiting for a price. Remove it and try again.', { code: 'menu_price_pending' })
     }
     const line = { id, name: item.name, priceCents: item.price_cents, quantity }
-    if (language === 'en') return line
-    const translated = localizeFields(
-      { name: item.name, translations: JSON.parse(item.translations) },
-      STARTER_MENU.find((initial) => initial.id === id),
-      dictionary.dishes?.[id],
-      language,
-      ['name'],
-    )
-    return translated.name === item.name ? line : { ...line, messageName: translated.name }
+    const messageName = orderMessageName(item, language, dictionary)
+    return messageName === item.name ? line : { ...line, messageName }
   })
 }
 
@@ -1256,23 +1333,40 @@ function menuMarkup(items, dictionary) {
   }).join('\n')
 }
 
-function homeFamilyPackMarkup(packs, dictionary) {
+function homeFamilyPackMarkup(packs, dictionary, groups = []) {
   const ui = dictionary.ui || {}
   if (!packs?.length) {
     const notice = ui['The family packs will be updated soon.'] || 'The family packs will be updated soon.'
     return `<p class="family-pack-notice">${escapeMarkup(notice)}</p>`
   }
-  return packs.map((pack) => {
+  const groupData = `<template id="family-choice-data">${groups.map((group) =>
+    `<select data-family-choice-group="${escapeMarkup(group.key)}">${group.options.map((option) =>
+      `<option value="${escapeMarkup(option.id)}">${escapeMarkup(option.name)}</option>`,
+    ).join('')}</select>`,
+  ).join('')}</template>`
+  return groupData + packs.map((pack) => {
     const name = escapeMarkup(pack.name)
     const label = escapeMarkup(interpolate(ui['Add {name} to cart'] || 'Add {name} to cart', { name: pack.name }))
     const includes = interpolate(ui['Includes {items}'] || 'Includes {items}', { items: pack.included })
     const add = pack.available
       ? `<button type="button" class="add-button" data-add="${escapeMarkup(pack.id)}" aria-label="${label}">${iconMarkup('plus')}</button>`
       : `<span class="price-pending">${escapeMarkup(ui.Unavailable || 'Unavailable')}</span>`
+    const alt = interpolate(ui['Illustrative photo of {name}'] || 'Illustrative photo of {name}', { name: pack.name })
+    const image = pack.image
+      ? `<img class="family-pack-photo" src="${escapeMarkup(pack.image)}" alt="${escapeMarkup(alt)}" width="760" height="570" loading="lazy" decoding="async">`
+      : ''
+    const customizeLabel = interpolate(ui['Customize {name}'] || 'Customize {name}', { name: pack.name })
+    const customize = groups.length && pack.available
+      ? `<button type="button" class="button button-outline family-pack-customize" data-customize-pack="${escapeMarkup(pack.id)}" aria-haspopup="dialog" aria-label="${escapeMarkup(customizeLabel)}">${escapeMarkup(ui['Customize pack'] || 'Customize pack')}</button>`
+      : ''
     return `<article class="family-pack-card" data-id="${escapeMarkup(pack.id)}" data-size="${pack.size}" data-price="${pack.priceCents}" data-included="${escapeMarkup(pack.included)}"${pack.available ? '' : ' data-unavailable'}>
-      <h3 class="family-pack-name">${name}</h3>
-      ${pack.included ? `<p class="family-pack-included">${escapeMarkup(includes)}</p>` : ''}
-      <div class="card-bottom"><span class="price">${MENU_USD.format(pack.priceCents / 100)}</span>${add}</div>
+      ${image}
+      <div class="family-pack-body">
+        <h3 class="family-pack-name">${name}</h3>
+        ${pack.included ? `<p class="family-pack-included">${escapeMarkup(includes)}</p>` : ''}
+        <div class="card-bottom"><span class="price">${MENU_USD.format(pack.priceCents / 100)}</span>${add}</div>
+        ${customize}
+      </div>
     </article>`
   }).join('\n')
 }
@@ -1400,7 +1494,7 @@ function seoHtml(template, settings, items, canonical, origin, language, diction
     .replace('<!-- store-canonical -->', () => `${canonicalMarkup}\n${shareMarkup}`)
     .replace('<!-- store-schema -->', () => canonical ? kitchenSchema(settings, items, canonical, language, dictionary, family) : '')
     .replace(/<!-- store-menu-start -->[\s\S]*?<!-- store-menu-end -->/, () => menuMarkup(items, dictionary))
-    .replace(/<!-- store-family-start -->[\s\S]*?<!-- store-family-end -->/, () => homeFamilyPackMarkup(settings.familyPacks, dictionary))
+    .replace(/<!-- store-family-start -->[\s\S]*?<!-- store-family-end -->/, () => homeFamilyPackMarkup(settings.familyPacks, dictionary, settings.familyChoiceGroups))
 }
 
 function plain(body, contentType = 'text/plain; charset=utf-8', status = 200) {

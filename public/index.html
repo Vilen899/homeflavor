@@ -124,7 +124,10 @@
       <div class="wrap">
         <div class="section-intro family-intro">
           <h2 id="family-title" data-i18n="Family orders">Family orders</h2>
-          <p class="section-description" data-i18n="Choose a pack for 5, 10, or 20 people. Add it to your cart on its own or alongside your favorite dishes.">Choose a pack for 5, 10, or 20 people. Add it to your cart on its own or alongside your favorite dishes.</p>
+          <div>
+            <p class="section-description" data-i18n="Choose a pack for 5, 10, or 20 people. Add it to your cart on its own or alongside your favorite dishes.">Choose a pack for 5, 10, or 20 people. Add it to your cart on its own or alongside your favorite dishes.</p>
+            <p class="photo-note" data-i18n="Photos are illustrative">Photos are illustrative</p>
+          </div>
         </div>
         <div class="family-pack-grid" id="family-pack-grid">
           <!-- store-family-start -->
@@ -224,6 +227,23 @@
     </button>
   </div>
 
+  <dialog class="family-builder" id="family-builder" aria-labelledby="family-builder-title">
+    <form id="family-builder-form">
+      <div class="family-builder-header">
+        <h2 id="family-builder-title" data-i18n="Customize your family pack">Customize your family pack</h2>
+        <button class="close-button" id="close-family-builder" type="button" aria-label="Close pack customization" data-i18n-label="Close pack customization"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button>
+      </div>
+      <div class="family-builder-pack">
+        <strong id="family-builder-pack-name"></strong>
+        <strong id="family-builder-pack-price"></strong>
+      </div>
+      <p class="family-builder-help" data-i18n="Choose a dish in each group or keep the standard selection.">Choose a dish in each group or keep the standard selection.</p>
+      <div id="family-builder-choices"></div>
+      <p class="checkout-error" id="family-builder-notice" role="alert" hidden></p>
+      <button class="button button-wine full-width" type="submit" data-i18n="Add pack to cart">Add pack to cart</button>
+    </form>
+  </dialog>
+
   <dialog class="cart-drawer" id="cart-drawer" aria-labelledby="cart-title">
     <div class="drawer-layout">
       <div class="drawer-header">
@@ -231,6 +251,7 @@
         <button class="close-button" id="close-cart" type="button" aria-label="Close cart" data-i18n-label="Close cart" autofocus><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button>
       </div>
       <div class="drawer-content" id="cart-panel">
+        <p class="cart-family-notice" id="cart-family-notice" role="status" hidden></p>
         <div class="drawer-empty" id="cart-empty">
           <span class="empty-bag"><svg class="icon" aria-hidden="true"><use href="#icon-bag"></use></svg></span>
           <p data-i18n="Your cart is empty.">Your cart is empty.</p>
