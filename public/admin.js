@@ -17,6 +17,7 @@ const familyChoiceLabels = { grill: 'Grill', khachapuri: 'Khachapuri', salad: 'S
 const suggestedDishCategories = ['Mains', 'Bakery & Desserts', 'Breads', 'Sides', 'Ready to Cook'];
 const views = ['overview', 'orders', 'menu', 'storefront', 'settings'];
 const settingsForm = $('#settings-form');
+const passwordForm = $('#password-form');
 const familyPackForm = $('#family-pack-form');
 const storefrontForm = $('#storefront-form');
 const storefrontSections = $$('[data-editor]', storefrontForm).map(section => {
@@ -131,6 +132,8 @@ function markBusy(form, busy) {
 
 function showLogin(message = '') {
   for (const dialog of $$('dialog[open]')) dialog.close();
+  clearPasswordForm();
+  $('#password-settings').open = false;
   state = null;
   $('#workspace').hidden = true;
   $('#entry').hidden = false;
@@ -218,6 +221,60 @@ function accessMessage(error) {
   if (error.status === 503 && error.message === 'The owner sign-in is not set up yet.') return 'Owner sign-in is unavailable. Ask the site administrator to configure access.';
   return error.message;
 }
+
+function clearPasswordForm() {
+  passwordForm.reset();
+  notice($('#password-error'));
+  notice($('#password-status'));
+}
+
+passwordForm.addEventListener('input', () => {
+  notice($('#password-error'));
+  notice($('#password-status'));
+});
+
+passwordForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (passwordForm.dataset.busy === 'true') return;
+  const fields = passwordForm.elements;
+  const currentPassword = fields.currentPassword.value;
+  const newPassword = fields.newPassword.value;
+  const errorNotice = $('#password-error');
+  notice(errorNotice);
+  notice($('#password-status'));
+
+  if (newPassword.length < 12 || newPassword.length > 128) {
+    notice(errorNotice, 'Use 12 to 128 characters for the new password.', true);
+    fields.newPassword.focus();
+    return;
+  }
+  if (newPassword !== fields.confirmPassword.value) {
+    notice(errorNotice, 'The new passwords do not match.', true);
+    fields.confirmPassword.focus();
+    return;
+  }
+
+  const button = $('#save-password');
+  const logout = $('#logout');
+  const inputs = $$('input', passwordForm);
+  markBusy(passwordForm, true);
+  button.textContent = 'Changing password…';
+  logout.disabled = true;
+  for (const input of inputs) input.readOnly = true;
+  try {
+    await api('password', 'PUT', { currentPassword, newPassword });
+    clearPasswordForm();
+    notice($('#password-status'), 'Password changed. This browser stays signed in.');
+  } catch (error) {
+    if (error.status === 403 && error.message === 'Incorrect current password.') fields.currentPassword.focus();
+    adminError(error, errorNotice);
+  } finally {
+    for (const input of inputs) input.readOnly = false;
+    logout.disabled = false;
+    button.textContent = 'Change password';
+    markBusy(passwordForm, false);
+  }
+});
 
 $('#logout').addEventListener('click', async event => {
   const button = event.currentTarget;

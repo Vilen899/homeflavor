@@ -937,16 +937,51 @@ function configuredPassword(env) {
   return env.ADMIN_PASSWORD
 }
 
+async function adminAuthKey(env) {
+  const secret = env.ADMIN_AUTH_SECRET
+  return secretKey(typeof secret === 'string' && secret ? secret : configuredPassword(env))
+}
+
+function readAdminCredentials(db) {
+  return db.prepare('SELECT salt, verifier FROM admin_credentials WHERE id = 1').first()
+}
+
+function bytesFromHex(value) {
+  return Uint8Array.from(value.match(/../g), (byte) => Number.parseInt(byte, 16))
+}
+
+async function passwordProof(key, salt, password) {
+  const peppered = await crypto.subtle.sign('HMAC', key, encoder.encode(`admin-password:${password}`))
+  const input = await crypto.subtle.importKey('raw', peppered, 'PBKDF2', false, ['deriveBits'])
+  const proof = await crypto.subtle.deriveBits({
+    name: 'PBKDF2', hash: 'SHA-256', salt: bytesFromHex(salt), iterations: 100_000,
+  }, input, 256)
+  return `admin-password-verifier:${hex(proof)}`
+}
+
+async function matchesAdminPassword(env, key, credentials, password) {
+  if (credentials) {
+    const proof = await passwordProof(key, credentials.salt, password)
+    return crypto.subtle.verify('HMAC', key, bytesFromHex(credentials.verifier), encoder.encode(proof))
+  }
+  const configured = configuredPassword(env)
+  const expected = await crypto.subtle.sign('HMAC', key, encoder.encode(configured))
+  return crypto.subtle.verify('HMAC', key, expected, encoder.encode(password))
+}
+
+async function adminSessionKey(env, credentials) {
+  if (!credentials) return secretKey(configuredPassword(env))
+  const key = await adminAuthKey(env)
+  const sessionKey = await sign(key, `admin-session-key:${credentials.salt}`)
+  return secretKey(sessionKey)
+}
+
 function cookie(request, value, maxAge = SESSION_SECONDS) {
   const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
   return `${COOKIE}=${value}; Path=/api/admin; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${secure}`
 }
 
-async function login(request, env, db) {
-  const configured = configuredPassword(env)
-  const data = await readBody(request, 5_000)
-  if (typeof data.password !== 'string' || data.password.length > 500) throw invalid('Enter your password.')
-  const key = await secretKey(configured)
+async function countAdminPasswordAttempt(request, db, key) {
   const bucket = Math.floor(Date.now() / (15 * MINUTE))
   const address = request.headers.get('CF-Connecting-IP') || 'local'
   const visitor = await sign(key, `login:${bucket}:${address}`)
@@ -958,22 +993,70 @@ async function login(request, env, db) {
   if (result.attempts === 1) {
     await db.prepare('DELETE FROM login_attempts WHERE bucket < ?').bind(bucket - 1).run()
   }
-  if (result.attempts > 8) {
-    return json({ error: 'Too many sign-in attempts. Try again in 15 minutes.' }, 429, { 'Retry-After': '900' })
-  }
-  const expected = await crypto.subtle.sign('HMAC', key, encoder.encode(configured))
-  const valid = await crypto.subtle.verify('HMAC', key, expected, encoder.encode(data.password))
-  if (!valid) throw new HttpError(401, 'Incorrect password.')
+  return { visitor, bucket, limited: result.attempts > 8 }
+}
 
+function adminPasswordRateLimit() {
+  return json({ error: 'Too many password attempts. Try again in 15 minutes.' }, 429, { 'Retry-After': '900' })
+}
+
+async function clearAdminPasswordAttempts(db, { visitor, bucket }) {
   await db.prepare('DELETE FROM login_attempts WHERE visitor = ? AND bucket = ?').bind(visitor, bucket).run()
+}
+
+async function adminSession(request, key) {
   const expiry = Math.floor(Date.now() / SECOND) + SESSION_SECONDS
   const token = `${expiry}.${crypto.randomUUID()}`
   const signature = await sign(key, `session:${token}`)
   return json({ ok: true }, 200, { 'Set-Cookie': cookie(request, `${token}.${signature}`) })
 }
 
-async function requireAdmin(request, env) {
-  const password = configuredPassword(env)
+async function login(request, env, db) {
+  const data = await readBody(request, 5_000)
+  if (typeof data.password !== 'string' || data.password.length > 500) throw invalid('Enter your password.')
+  const credentials = await readAdminCredentials(db)
+  const key = await adminAuthKey(env)
+  const attempt = await countAdminPasswordAttempt(request, db, key)
+  if (attempt.limited) return adminPasswordRateLimit()
+  if (!(await matchesAdminPassword(env, key, credentials, data.password))) {
+    throw new HttpError(401, 'Incorrect password.')
+  }
+
+  await clearAdminPasswordAttempts(db, attempt)
+  return adminSession(request, await adminSessionKey(env, credentials))
+}
+
+async function changeAdminPassword(request, env, db, credentials) {
+  const { currentPassword, newPassword } = await readBody(request, 5_000)
+  if (typeof currentPassword !== 'string' || !currentPassword || currentPassword.length > 500) {
+    throw invalid('Enter your current password.')
+  }
+  if (typeof newPassword !== 'string' || newPassword.length < 12 || newPassword.length > 128 || !newPassword.trim()) {
+    throw invalid('Use 12 to 128 characters for the new password.')
+  }
+  if (currentPassword === newPassword) throw invalid('Choose a password different from your current password.')
+
+  const key = await adminAuthKey(env)
+  const attempt = await countAdminPasswordAttempt(request, db, key)
+  if (attempt.limited) return adminPasswordRateLimit()
+  if (!(await matchesAdminPassword(env, key, credentials, currentPassword))) {
+    throw new HttpError(403, 'Incorrect current password.')
+  }
+
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)))
+  const verifier = await sign(key, await passwordProof(key, salt, newPassword))
+  const response = await adminSession(request, await adminSessionKey(env, { salt }))
+  await clearAdminPasswordAttempts(db, attempt)
+  const updated = credentials
+    ? await db.prepare('UPDATE admin_credentials SET salt = ?, verifier = ? WHERE id = 1 AND salt = ? RETURNING salt')
+      .bind(salt, verifier, credentials.salt).first()
+    : await db.prepare('INSERT INTO admin_credentials (id, salt, verifier) VALUES (1, ?, ?) ON CONFLICT(id) DO NOTHING RETURNING salt')
+      .bind(salt, verifier).first()
+  if (!updated) throw new HttpError(409, 'The password changed in another session. Sign in again.')
+  return response
+}
+
+async function requireAdmin(request, env, db) {
   const cookies = request.headers.get('Cookie') || ''
   const value = cookies.split(';').map((part) => part.trim())
     .find((part) => part.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1)
@@ -981,12 +1064,13 @@ async function requireAdmin(request, env) {
   if (!value || !/^\d{10,12}\.[a-f\d-]{36}\.[a-f\d]{64}$/.test(value)) throw denied()
   const [expiry, nonce, signature] = value.split('.')
   if (Number(expiry) <= Math.floor(Date.now() / SECOND)) throw denied()
-  const signatureBytes = Uint8Array.from(signature.match(/../g), (byte) => Number.parseInt(byte, 16))
-  const key = await secretKey(password)
+  const credentials = await readAdminCredentials(db)
+  const key = await adminSessionKey(env, credentials)
   const valid = await crypto.subtle.verify(
-    'HMAC', key, signatureBytes, encoder.encode(`session:${expiry}.${nonce}`),
+    'HMAC', key, bytesFromHex(signature), encoder.encode(`session:${expiry}.${nonce}`),
   )
   if (!valid) throw denied()
+  return credentials
 }
 
 async function dashboard(db, env) {
@@ -1151,8 +1235,9 @@ async function handleApi(request, env, path) {
     return json({ ok: true }, 200, { 'Set-Cookie': cookie(request, '', 0) })
   }
   if (path.startsWith('/api/admin/')) {
-    await requireAdmin(request, env)
     const db = requireDb(env)
+    const credentials = await requireAdmin(request, env, db)
+    if (path === '/api/admin/password' && method === 'PUT') return changeAdminPassword(request, env, db, credentials)
     if (path === '/api/admin/dashboard' && method === 'GET') return dashboard(db, env)
     if (path === '/api/admin/settings' && method === 'PUT') return updateSettings(request, env, db)
     if (path === '/api/admin/items' && method === 'POST') return createItem(request, db)

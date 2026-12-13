@@ -149,6 +149,10 @@ td:last-child, th:last-child { text-align: right; }
 .pack-languages { display: grid; gap: .55rem; margin-top: .65rem; }
 
 .settings-form { display: grid; gap: 1rem; max-width: 55rem; }
+.password-settings { width: 100%; max-width: 55rem; }
+.password-settings > summary { padding: .85rem 1.2rem; font: 400 1.5rem/1.2 var(--serif); cursor: pointer; }
+.password-settings[open] > summary { border-bottom: 1px solid var(--line); }
+#password-form { display: grid; gap: .9rem; padding: 1rem 1.2rem 1.2rem; }
 .editor-form { display: grid; gap: 1.1rem; }
 :is(.editor-language, .request-tabs) { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
 .request-tabs { padding: .9rem 1.2rem 0; }

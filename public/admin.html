@@ -254,6 +254,20 @@
         <header class="page-header">
           <div><h1 tabindex="-1">Settings</h1><p>Update your business details and where you receive orders.</p></div>
         </header>
+        <details class="panel password-settings" id="password-settings">
+          <summary>Change password</summary>
+          <form id="password-form" action="/api/admin/password" method="post">
+            <div class="fields">
+              <label class="full">Current password<input id="current-password" name="currentPassword" type="password" autocomplete="current-password" maxlength="500" required></label>
+              <label>New password<input id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="password-help" required></label>
+              <label>Confirm new password<input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+              <p class="field-help full" id="password-help">Use 12 to 128 characters. Changing your password signs out other sessions.</p>
+            </div>
+            <p class="notice error" id="password-error" role="alert" hidden></p>
+            <p class="notice" id="password-status" role="status" hidden></p>
+            <div><button type="submit" class="button primary" id="save-password">Change password</button></div>
+          </form>
+        </details>
         <form id="settings-form" class="settings-form">
           <section class="panel field-panel">
             <header><h2>Storefront</h2></header>

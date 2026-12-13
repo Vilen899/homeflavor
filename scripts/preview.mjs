@@ -57,6 +57,7 @@ function prepare(sql, values = []) {
 
 const env = {
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
+  ADMIN_AUTH_SECRET: process.env.ADMIN_AUTH_SECRET,
   PREVIEW_ORDERS: process.env.PREVIEW_ORDERS || 'true',
   DB: {
     prepare,
