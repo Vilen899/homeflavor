@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "homeflavor",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-04-01",
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "homeflavor-db",
+      "database_id": "ВАШ_DATABASE_ID"
+    }
+  ]
+}
