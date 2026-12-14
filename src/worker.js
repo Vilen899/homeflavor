@@ -1493,8 +1493,31 @@ function storefrontImageAlt(settings, key, seo = {}) {
     : interpolate(seo.ogCustomImageAlt || 'Armenian home cooking from {brand}', settings)
 }
 
-function storefrontMarkup(template, settings, dictionary) {
+function quickContactsMarkup(template, settings) {
+  const phoneDigits = (value) => {
+    const digits = typeof value === 'string' ? value.replace(/[+\s().-]/g, '') : ''
+    return /^[1-9]\d{7,14}$/.test(digits) ? digits : ''
+  }
+  const whatsapp = phoneDigits(settings.whatsapp)
+  const phone = phoneDigits(settings.phone) || whatsapp
+  const email = typeof settings.email === 'string' ? settings.email.trim() : ''
+  const instagram = typeof settings.instagram === 'string' ? settings.instagram.trim().replace(/^@/, '') : ''
+  const links = {
+    phone: phone && `tel:+${phone}`,
+    whatsapp: whatsapp && `https://wa.me/${whatsapp}`,
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? `mailto:${encodeURIComponent(email).replace('%40', '@')}` : '',
+    instagram: /^[A-Za-z0-9_.]{1,30}$/.test(instagram) ? `https://www.instagram.com/${instagram}/` : '',
+  }
+  if (!Object.values(links).some(Boolean)) return template
   return template
+    .replace(/<nav\b[^>]*\bid="quick-contacts"[^>]*>/, tag => tag.replace(/\s+hidden(?=\s|>)/, ''))
+    .replace(/<a\b[^>]*\bid="quick-contact-(phone|whatsapp|email|instagram)"[^>]*>/g, (tag, channel) =>
+      links[channel] ? tag.replace(/\s+hidden(?=\s|>)/, ` href="${escapeMarkup(links[channel])}"`) : tag,
+    )
+}
+
+function storefrontMarkup(template, settings, dictionary) {
+  return quickContactsMarkup(template, settings)
     .replace(/(<span data-brand>)[^<]*/g, (_, tag) => tag + escapeMarkup(settings.brand))
     .replace(/(<p id="footer-tagline">)[^<]*/, (_, tag) => tag + escapeMarkup(settings.tagline))
     .replace(/(<h3 id="(local|other)-delivery-minimum"[^>]*>)[^<]*/g, (_, tag, tier) => {

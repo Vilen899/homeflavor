@@ -64,6 +64,15 @@ main, main section { scroll-margin-top: calc(var(--header-clearance) + env(safe-
 .cart-trigger:is(:hover, :focus-visible, .has-items) { color: var(--paper); border-color: var(--wine); background: var(--wine); }
 .cart-count { min-width: 25px; height: 25px; padding-inline: 5px; display: grid; place-items: center; border-radius: 50px; color: var(--wine); background: var(--soft); font-size: .8rem; font-weight: 700; }
 
+.quick-contacts { border-bottom: 1px solid var(--line); background: linear-gradient(105deg, var(--stone), var(--paper)); }
+.quick-contacts-inner { display: flex; align-items: center; justify-content: space-between; gap: 6px 18px; padding-block: 5px; }
+.quick-contacts-label { margin: 0; color: var(--wine); font-size: .84rem; font-weight: 700; line-height: 1.3; }
+.quick-contacts-links { display: flex; flex-wrap: wrap; justify-content: end; gap: 5px 8px; }
+.quick-contact-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 24px; color: var(--wine); background: var(--paper); font-size: .84rem; font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; transition: border-color .18s ease, background-color .18s ease; }
+.quick-contact-link:is(:hover, :focus-visible) { border-color: var(--champagne); background: var(--soft); }
+.quick-contact-link:focus-visible { outline-offset: 2px; }
+.quick-contact-icon { width: 17px; height: 17px; color: var(--rust); }
+
 .hero { overflow: hidden; background: radial-gradient(ellipse at 83% 36%, #5b344e 0%, #3e2639 37%, var(--wine-dark) 76%); color: var(--cream); }
 .hero-layout { display: grid; grid-template-columns: minmax(0, .91fr) minmax(0, 1.09fr); align-items: center; gap: clamp(20px, 3.5vw, 56px); min-height: 580px; padding-block: 44px 49px; }
 .hero-copy { padding-block: 22px; }
@@ -323,6 +332,10 @@ textarea.field { resize: vertical; }
   .cart-trigger { gap: 5px; padding-inline: 7px; }
   .cart-trigger .icon { width: 18px; height: 18px; }
   .cart-trigger > span[data-i18n] { display: none; }
+  .quick-contacts-inner { justify-content: center; }
+  .quick-contacts-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .quick-contacts-links { flex: 1; flex-wrap: nowrap; justify-content: center; gap: 5px; }
+  .quick-contact-link { flex: 1 1 0; flex-direction: column; gap: 3px; min-height: 46px; max-width: 104px; padding: 3px; border-radius: 8px; font-size: .75rem; }
   .hero { background: radial-gradient(ellipse at 68% 70%, #543047 0%, #3e2639 41%, var(--wine-dark) 81%); }
   .hero-layout { grid-template-columns: minmax(0, 1fr); gap: 26px; min-height: 0; padding-block: 36px 28px; }
   .hero-copy { padding: 0; }
