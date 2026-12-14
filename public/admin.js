@@ -1155,3 +1155,19 @@ try {
 } catch (error) {
   showLogin(error.status === 401 ? '' : accessMessage(error));
 }
+
+const passwordShortcut = document.createElement('button');
+passwordShortcut.type = 'button';
+passwordShortcut.textContent = 'Change password';
+passwordShortcut.addEventListener('click', () => {
+  goToView('settings');
+  $('#password-settings').open = true;
+  $('#current-password').focus();
+  $('#password-settings').scrollIntoView({block:'center'});
+});
+$('#logout').before(passwordShortcut);
+const accessHelp = document.createElement('details');
+const accessLabel = document.createElement('summary');
+accessLabel.textContent = 'First sign-in or changing your password?';
+accessHelp.append(accessLabel, 'For first access, the site owner sets ADMIN_PASSWORD in Cloudflare Worker secrets. Sign in with that password, then choose Change password. If you already changed it, use your latest password.');
+$('#login-form').after(accessHelp);
