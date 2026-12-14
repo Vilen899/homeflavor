@@ -204,6 +204,26 @@ async function initialize() {
   }
   settings = data.settings;
   showStoreDetails();
+  const contacts = document.createElement("section");
+  contacts.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 24px;padding:24px 16px;background:#472130;color:#fff5df;overflow-wrap:anywhere";
+  const heading = document.createElement("strong");
+  heading.textContent = ({en:"Event questions",ru:"Вопросы о мероприятиях",hy:"Միջոցառումների հարցեր"})[locale];
+  contacts.append(heading);
+  function contact(href, text) {
+    const link = document.createElement("a");
+    link.href = href;
+    link.textContent = text;
+    link.style.cssText = "color:inherit;text-decoration:underline;text-underline-offset:4px;padding:8px 0";
+    contacts.append(link);
+  }
+  const number = String(settings.whatsapp || "").replace(/\D/g, "");
+  if (/^\d{8,15}$/.test(number)) {
+    contact("tel:+" + number, "+" + number.replace(/^1(\d{3})(\d{3})(\d{4})$/, "1 ($1) $2-$3"));
+    contact("https://wa.me/" + number, "WhatsApp");
+  }
+  if (settings.email) contact("mailto:" + settings.email, settings.email);
+  if (settings.instagram) contact("https://instagram.com/" + encodeURIComponent(settings.instagram), "Instagram @" + settings.instagram);
+  if (contacts.childElementCount > 1) document.querySelector("footer")?.before(contacts);
   updateAvailability();
   trackVisit();
 }
