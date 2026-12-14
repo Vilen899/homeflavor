@@ -80,6 +80,9 @@ const embeddedAssets = {
   },
 };
 export default {
+  scheduled(event, env, context) {
+    return application.scheduled(event, env, context);
+  },
   fetch(request, env, context) {
     return application.fetch(request, { ...env, ASSETS: embeddedAssets }, context);
   },

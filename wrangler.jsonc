@@ -17,5 +17,36 @@
       "database_name": "homeflavor-db",
       "database_id": "853ed613-345d-45f8-9c9b-6373be84ab1b"
     }
-  ]
+  ],
+  "send_email": [
+    {
+      "name": "KITCHEN_MAIL",
+      "allowed_destination_addresses": [
+        "edgar.ghazaryan@yahoo.com"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "WRITE_LIMIT",
+      "namespace_id": "834901",
+      "simple": {
+        "limit": 15,
+        "period": 60
+      }
+    },
+    {
+      "name": "API_LIMIT",
+      "namespace_id": "834902",
+      "simple": {
+        "limit": 180,
+        "period": 60
+      }
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  }
 }

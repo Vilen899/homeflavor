@@ -827,7 +827,7 @@ async function resolveDishPrices(db, selection, settings, language, dictionary) 
   })
 }
 
-async function submitOrder(request, env, db, kind) {
+async function submitOrder(request, env, db, kind, context) {
   const data = normalizeOrder(await readBody(request, 16_000), kind)
   const city = data.fulfillment?.deliveryCity || ''
   const fingerprint = city
@@ -886,7 +886,14 @@ async function submitOrder(request, env, db, kind) {
     recipient, settings.brand, Number(preview), total, JSON.stringify(items), new Date().toISOString(),
     JSON.stringify(data.fulfillment || {}),
   ).first()
-  if (inserted) return respond(inserted, 201)
+  if (inserted) {
+    if (website && !preview && env.KITCHEN_MAIL) {
+      const task = sendKitchenMail(env,id).catch(() => console.error('Kitchen notification pending'))
+      if (context?.waitUntil) context.waitUntil(task)
+      else await task
+    }
+    return respond(inserted, 201)
+  }
   const concurrent = await findExisting()
   if (concurrent) return respond(concurrent, 200)
   throw paused()
@@ -1215,7 +1222,7 @@ function verifyOrigin(request) {
   }
 }
 
-async function handleApi(request, env, path) {
+async function handleApi(request, env, path, context) {
   const { method } = request
   if (method !== 'GET' && method !== 'HEAD') verifyOrigin(request)
   if (path === '/api/store' && method === 'GET') {
@@ -1228,7 +1235,7 @@ async function handleApi(request, env, path) {
   }
   if (path === '/api/visit' && method === 'POST') return recordVisit(request, requireDb(env))
   if (method === 'POST' && (path === '/api/orders' || path === '/api/catering' || path === '/api/events')) {
-    return submitOrder(request, env, requireDb(env), path === '/api/orders' ? 'delivery' : 'catering')
+    return submitOrder(request, env, requireDb(env), path === '/api/orders' ? 'delivery' : 'catering', context)
   }
   if (path === '/api/admin/login' && method === 'POST') return login(request, env, requireDb(env))
   if (path === '/api/admin/logout' && method === 'POST') {
@@ -1349,7 +1356,9 @@ function kitchenSchema(settings, items, canonical, language, dictionary, family)
   if (settings.email) kitchen.email = settings.email
   if (settings.whatsapp) kitchen.telephone = `+${settings.whatsapp}`
   const area = deliveryArea(settings)
-  const areaServed = area ? { '@type': 'Place', name: area } : undefined
+  const areaServed = settings.deliveryCities?.length
+    ? settings.deliveryCities.map(name => ({ '@type': 'City', name }))
+    : area ? { '@type': 'Place', name: area } : undefined
   if (areaServed) kitchen.areaServed = areaServed
   const service = (kind, name, page) => ({
     '@type': 'Service',
@@ -1553,6 +1562,8 @@ function seoHtml(template, settings, items, canonical, origin, language, diction
         : `Order homemade Armenian food for delivery from {brand}${location}, or request a quote for your next event.`),
     { brand: settings.brand, location: area },
   )
+  const cities = settings.deliveryCities?.join(', ')
+  const localDescription = cities && !area ? description + ' ' + ({en:'Delivery',hy:'Առաքում',ru:'Доставка'})[language] + ': ' + cities + '.' : description
   const canonicalMarkup = canonical
     ? [
       `<link rel="canonical" href="${escapeMarkup(canonical)}">`,
@@ -1573,9 +1584,9 @@ function seoHtml(template, settings, items, canonical, origin, language, diction
   ].join('\n')
   return storefrontMarkup(localizeMarkup(template, language, dictionary, family), settings, dictionary)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeMarkup(title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${escapeMarkup(description)}">`)
+    .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${escapeMarkup(localDescription)}">`)
     .replace(/<meta property="og:title" content="[^"]*">/, () => `<meta property="og:title" content="${escapeMarkup(title)}">`)
-    .replace(/<meta property="og:description" content="[^"]*">/, () => `<meta property="og:description" content="${escapeMarkup(description)}">`)
+    .replace(/<meta property="og:description" content="[^"]*">/, () => `<meta property="og:description" content="${escapeMarkup(localDescription)}">`)
     .replace('<!-- store-canonical -->', () => `${canonicalMarkup}\n${shareMarkup}`)
     .replace('<!-- store-schema -->', () => canonical ? kitchenSchema(settings, items, canonical, language, dictionary, family) : '')
     .replace(/<!-- store-menu-start -->[\s\S]*?<!-- store-menu-end -->/, () => menuMarkup(items, dictionary))
@@ -1701,8 +1712,59 @@ async function handlePage(request, env, path) {
   return fetchAsset(request, env, path)
 }
 
+async function sendKitchenMail(env, id) {
+  if (!env.KITCHEN_MAIL || !env.DB) return
+  const db = env.DB
+  const now = Date.now()
+  const lock = await db.prepare('UPDATE kitchen_mail_queue SET next_try=?, attempts=attempts+1 WHERE order_id=? AND sent_at IS NULL AND next_try<=? AND attempts<72 RETURNING attempts')
+    .bind(now+300000, id, now).first()
+  if (!lock) return
+  const row = await db.prepare("SELECT * FROM order_requests WHERE id=? AND channel='website' AND preview=0").bind(id).first()
+  if (!row) return
+  const {message, order} = orderResponse(row)
+  const subject = 'HomeFlavor | ' + (order.kind === 'catering' ? 'Event request ' : 'New order ') + row.number
+  const dashboard = 'https://home-flavor.com/admin#orders'
+  const text = subject + '\n' + row.created_at + '\n\n' + message + '\n\n' + dashboard
+  try {
+    await env.KITCHEN_MAIL.send({
+      from: 'kitchen@orders.home-flavor.com', to: 'edgar.ghazaryan@yahoo.com', subject, text,
+      html: '<h2>' + escapeMarkup(subject) + '</h2><p>' + escapeMarkup(row.created_at) +
+        '</p><pre style="white-space:pre-wrap;font:16px/1.5 Arial">' + escapeMarkup(message) +
+        '</pre><a href="' + dashboard + '">Open kitchen dashboard</a>'
+    })
+  } catch (error) {
+    const delay = Math.min(3600000, 60000 * 2 ** Math.min(lock.attempts,6))
+    const code = String(error?.code || 'mail_failed').slice(0,60)
+    await db.prepare('UPDATE kitchen_mail_queue SET next_try=?, last_error=? WHERE order_id=?').bind(now+delay,code,id).run()
+    console.error('Kitchen notification deferred', code)
+    return
+  }
+  await db.prepare('UPDATE kitchen_mail_queue SET sent_at=?, last_error=NULL WHERE order_id=?').bind(Date.now(),id).run()
+}
+
+async function retryKitchenMail(env) {
+  if (!env.DB || !env.KITCHEN_MAIL) return
+  const {results} = await env.DB.prepare('SELECT order_id FROM kitchen_mail_queue WHERE sent_at IS NULL AND attempts<72 AND next_try<=? ORDER BY next_try LIMIT 8').bind(Date.now()).all()
+  for (const row of results) await sendKitchenMail(env,row.order_id)
+}
+
+function protectResponse(response, path) {
+  const headers = new Headers(response.headers)
+  headers.set('X-Content-Type-Options','nosniff')
+  headers.set('Referrer-Policy','strict-origin-when-cross-origin')
+  headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()')
+  headers.set('X-Frame-Options','DENY')
+  headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'")
+  if (path.startsWith('/admin') || path.startsWith('/api/')) {
+    headers.set('X-Robots-Tag','noindex, nofollow')
+    headers.set('Cache-Control','no-store')
+  }
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers})
+}
+
 export default {
-  async fetch(request, env) {
+  async scheduled(event, env) { await retryKitchenMail(env) },
+  async fetch(request, env, context) {
     const url = new URL(request.url)
     const legacyLink = url.hostname === 'homeflavor.vilensahakyan4.workers.dev' &&
       (request.method === 'GET' || request.method === 'HEAD') &&
@@ -1716,7 +1778,14 @@ export default {
     const path = url.pathname
     const isApi = path.startsWith('/api/')
     try {
-      return await (isApi ? handleApi(request, env, path) : handlePage(request, env, path))
+      const limiter = /^\/api\/(orders|events|catering|admin\/login|admin\/password)$/.test(path)
+        ? env.WRITE_LIMIT : isApi ? env.API_LIMIT : undefined
+      if (limiter) {
+        const key = request.headers.get('CF-Connecting-IP') || 'unknown'
+        if (!(await limiter.limit({key})).success) return json({error:'Please try again in a minute.'},429,{'Retry-After':'60'})
+      }
+      const response = await (isApi ? handleApi(request, env, path, context) : handlePage(request, env, path))
+      return protectResponse(response, path)
     } catch (error) {
       const status = error instanceof HttpError ? error.status : 500
       const message = error instanceof HttpError
