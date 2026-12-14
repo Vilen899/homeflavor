@@ -1703,7 +1703,13 @@ async function handlePage(request, env, path) {
 
 export default {
   async fetch(request, env) {
-    const path = new URL(request.url).pathname
+    const url = new URL(request.url)
+    if (url.hostname === 'www.home-flavor.com' || (url.hostname === 'home-flavor.com' && url.protocol === 'http:')) {
+      url.hostname = 'home-flavor.com'
+      url.protocol = 'https:'
+      return Response.redirect(url.href, request.method === 'GET' || request.method === 'HEAD' ? 301 : 308)
+    }
+    const path = url.pathname
     const isApi = path.startsWith('/api/')
     try {
       return await (isApi ? handleApi(request, env, path) : handlePage(request, env, path))
