@@ -1704,7 +1704,11 @@ async function handlePage(request, env, path) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
-    if (url.hostname === 'www.home-flavor.com' || (url.hostname === 'home-flavor.com' && url.protocol === 'http:')) {
+    const legacyLink = url.hostname === 'homeflavor.vilensahakyan4.workers.dev' &&
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      !url.pathname.startsWith('/api/') &&
+      !['frame', 'iframe'].includes(request.headers.get('sec-fetch-dest'))
+    if (legacyLink || url.hostname === 'www.home-flavor.com' || (url.hostname === 'home-flavor.com' && url.protocol === 'http:')) {
       url.hostname = 'home-flavor.com'
       url.protocol = 'https:'
       return Response.redirect(url.href, request.method === 'GET' || request.method === 'HEAD' ? 301 : 308)
