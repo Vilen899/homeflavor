@@ -284,12 +284,28 @@
               <label>Order email<input name="email" type="email" maxlength="160" placeholder="orders@yourdomain.com"></label>
               <label>WhatsApp number<input name="whatsapp" type="tel" maxlength="35" placeholder="+1 555 000 0000"></label>
               <label>Instagram handle<input name="instagram" maxlength="150" placeholder="@yourkitchen"></label>
-              <label>Facebook page URL<input name="facebook" type="url" maxlength="220" placeholder="https://www.facebook.com/yourkitchen"></label>
               <p class="field-help full">Website orders go directly to your Orders inbox. Saving a recipient enables order handoff for that contact channel.</p>
               <label class="pause-orders full">
                 <input name="ordersPaused" type="checkbox" role="switch">
                 <span>Pause new orders<span class="field-help">Customers can still browse the menu. You can continue to manage existing orders.</span></span>
               </label>
+            </div>
+          </section>
+          <section class="panel field-panel">
+            <header><h2>Social links</h2></header>
+            <div class="fields">
+              <label class="full">Facebook page URL<input name="facebook" type="url" maxlength="220" placeholder="https://www.facebook.com/yourkitchen"></label>
+              <p class="field-help full">These links appear on the storefront. You can add up to 10 other profiles.</p>
+              <div class="social-link-rows full" id="social-link-rows" hidden></div>
+              <p class="notice error full" id="social-links-error" role="alert" hidden></p>
+              <div class="full"><button type="button" class="button" id="add-social-link"><svg aria-hidden="true"><use href="#icon-plus"/></svg>Add social link</button></div>
+              <template id="social-link-template">
+                <div class="social-link-row" data-social-link role="group">
+                  <label>Link name<input type="text" data-social-label maxlength="40"></label>
+                  <label>Link URL<input type="url" data-social-url maxlength="500" placeholder="https://…"></label>
+                  <button type="button" class="button" data-remove-social-link>Remove link</button>
+                </div>
+              </template>
             </div>
           </section>
           <section class="panel field-panel">

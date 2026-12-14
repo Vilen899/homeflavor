@@ -460,25 +460,6 @@ function renderMenu(items) {
   displayCategory(category);
 }
 
-function socialLink(platform, value) {
-  if (!value) return "";
-  try {
-    const url = new URL(value.includes("/") ? value : "https://" + platform + ".com/" + value.replace(/^@/, ""));
-    if (url.protocol !== "https:") return "";
-    if (![platform + ".com", "www." + platform + ".com", "m." + platform + ".com"].includes(url.hostname)) return "";
-    return url.href;
-  } catch {
-    return "";
-  }
-}
-
-function setFooterLink(id, url) {
-  const link = select(id);
-  link.hidden = !url;
-  if (url) link.href = url;
-  else link.removeAttribute("href");
-}
-
 function applySettings() {
   const location = [settings.city, settings.state].filter(Boolean).join(", ");
   const deliveryArea = settings.deliveryArea || location;
@@ -517,37 +498,7 @@ function applySettings() {
   const footerArea = select("#footer-delivery-area");
   footerArea.textContent = deliveryArea;
   footerArea.hidden = !deliveryArea;
-  const address = settings.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.email) ? settings.email : "";
-  const whatsapp = (settings.whatsapp || "").replace(/\D/g, "");
-  setFooterLink("#footer-email", address && "mailto:" + address);
-  setFooterLink("#footer-whatsapp", /^\d{8,15}$/.test(whatsapp) ? "https://wa.me/" + whatsapp : "");
-  setFooterLink("#footer-instagram", socialLink("instagram", settings.instagram));
-  setFooterLink("#footer-facebook", socialLink("facebook", settings.facebook));
-  select("#order-contacts")?.remove();
-  const footer = select(".site-footer");
-  if (!footer || !/^\d{8,15}$/.test(whatsapp)) return;
-  const bar = document.createElement("section");
-  bar.id = "order-contacts";
-  bar.style.cssText = "display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px 24px;padding:24px 16px;background:#472130;color:#fff5df;text-align:center;overflow-wrap:anywhere";
-  const label = document.createElement("strong");
-  label.textContent = ({en:"Orders & questions",ru:"Заказы и вопросы",hy:"Պատվերներ և հարցեր"})[locale];
-  bar.append(label);
-  const phone = "+" + whatsapp.replace(/^1(\d{3})(\d{3})(\d{4})$/, "1 ($1) $2-$3");
-  const call = document.createElement("a");
-  call.href = "tel:+" + whatsapp;
-  call.textContent = phone;
-  bar.append(call);
-  for (const key of ["whatsapp","email","instagram"]) {
-    const source = select("#footer-" + key);
-    if (source.hidden) continue;
-    const link = source.cloneNode(false);
-    link.removeAttribute("id");
-    link.removeAttribute("data-i18n");
-    link.textContent = key === "email" ? address : key === "instagram" ? "Instagram @" + settings.instagram : "WhatsApp";
-    bar.append(link);
-  }
-  for (const link of bar.querySelectorAll("a")) link.style.cssText = "color:inherit;text-decoration:underline;text-underline-offset:4px;padding:8px 0";
-  footer.before(bar);
+  renderFooterContacts(settings);
 }
 
 async function api(path, options) {

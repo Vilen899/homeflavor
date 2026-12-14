@@ -149,6 +149,10 @@ td:last-child, th:last-child { text-align: right; }
 .pack-languages { display: grid; gap: .55rem; margin-top: .65rem; }
 
 .settings-form { display: grid; gap: 1rem; max-width: 55rem; }
+.social-link-rows { display: grid; gap: .65rem; min-width: 0; }
+.social-link-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.65fr) auto; align-items: end; gap: .65rem; min-width: 0; background: var(--cream); border: 1px solid var(--line); border-radius: .45rem; padding: .65rem .75rem; }
+.social-link-row > .button { min-height: 2.7rem; padding-inline: .7rem; }
+#add-social-link:disabled { cursor: default; }
 .password-settings { width: 100%; max-width: 55rem; }
 .password-settings > summary { padding: .85rem 1.2rem; font: 400 1.5rem/1.2 var(--serif); cursor: pointer; }
 .password-settings[open] > summary { border-bottom: 1px solid var(--line); }
@@ -260,6 +264,8 @@ dialog::backdrop { background: #2a172bb2; }
   .dashboard { padding: 1.2rem 1rem 2rem; }
 }
 @media (max-width: 33rem) {
+  .social-link-row { grid-template-columns: 1fr; }
+  .social-link-row > .button { justify-self: start; }
   .metrics, .metrics:has(> :nth-child(6)) { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .6rem; }
   .metric { padding: .8rem; }
   .page-header { align-items: start; gap: .65rem; }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Order for Your Event | HomeFlavor</title>
   <meta name="description" content="Order homemade Armenian dishes from HomeFlavor for family celebrations, parties, and group meals. Share your date, guest count, and delivery ZIP code.">
-  <meta name="theme-color" content="#f9f2e7">
+  <meta name="theme-color" content="#fcf9f3">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Order for Your Event | HomeFlavor">
   <meta property="og:description" content="Home-cooked Armenian food for celebrations and group meals, delivered by arrangement.">
@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/assets/fonts.css">
   <link rel="stylesheet" href="/shop.css">
   <link rel="stylesheet" href="/catering.css">
+  <script src="/footer-contact.js" defer></script>
   <script src="/catering.js" defer></script>
 </head>
 <body class="catering-page" id="top">
@@ -173,6 +174,43 @@
   </main>
 
   <footer class="site-footer">
+    <section class="wrap footer-contact" id="footer-contact" aria-labelledby="footer-contact-title" hidden>
+      <div class="footer-contact-copy">
+        <h2 id="footer-contact-title" data-i18n="Contact the kitchen">Contact the kitchen</h2>
+        <p>
+          <a class="footer-contact-invite" id="footer-contact-invite" data-i18n="Call us to discuss a custom order." hidden>Call us to discuss a custom order.</a>
+          <span id="footer-contact-fallback" data-i18n="Get in touch to discuss a custom order." hidden>Get in touch to discuss a custom order.</span>
+        </p>
+      </div>
+      <div class="footer-contact-links">
+        <a class="footer-contact-link" id="footer-phone" hidden>
+          <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6.7 3.8h2.5l1.6 4.1-2 1.8a14.8 14.8 0 0 0 5.5 5.5l1.8-2 4.1 1.6v2.5a2.5 2.5 0 0 1-2.7 2.5A16.6 16.6 0 0 1 4.2 6.5 2.5 2.5 0 0 1 6.7 3.8Z"/></svg>
+          <span><span class="footer-contact-label" data-i18n="Phone">Phone</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
+        </a>
+        <a class="footer-contact-link" id="footer-whatsapp" hidden target="_blank" rel="noopener noreferrer">
+          <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M20.6 11.8a8.6 8.6 0 0 1-12.4 7.8l-4.4 1.1 1.1-4.3a8.6 8.6 0 1 1 15.7-4.6Z"/><path d="M9 9.2c.3 2 1.7 4 4.8 4.9l.8-1"/></svg>
+          <span><span class="footer-contact-label" data-i18n="WhatsApp">WhatsApp</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
+        </a>
+        <a class="footer-contact-link" id="footer-email" hidden>
+          <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3" y="5.2" width="18" height="13.6" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+          <span><span class="footer-contact-label" data-i18n="Email">Email</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
+        </a>
+        <a class="footer-contact-link" id="footer-instagram" hidden target="_blank" rel="noopener noreferrer">
+          <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="12" cy="12" r="3.5"/><path d="M17.2 7h.1"/></svg>
+          <span><span class="footer-contact-label" data-i18n="Instagram">Instagram</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
+        </a>
+        <a class="footer-contact-link" id="footer-facebook" hidden target="_blank" rel="noopener noreferrer">
+          <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.1 21v-8h2.7l.4-3.1h-3.1V8.1c0-.9.3-1.4 1.6-1.4h1.7V3.9a20 20 0 0 0-2.5-.2c-2.5 0-4.2 1.5-4.2 4.2v2H8v3.1h2.7v8"/></svg>
+          <span class="footer-contact-label" data-i18n="Facebook">Facebook</span>
+        </a>
+        <template id="footer-contact-extra">
+          <a class="footer-contact-link" data-footer-extra target="_blank" rel="noopener noreferrer">
+            <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 13.8 14 10m-5 7.3-1 1a3.5 3.5 0 0 1-5-5l3.3-3.2a3.5 3.5 0 0 1 5-.1m2.4 4 3.3-3.3a3.5 3.5 0 0 0-5-5L11 6.8"/></svg>
+            <span class="footer-contact-label"></span>
+          </a>
+        </template>
+      </div>
+    </section>
     <div class="wrap footer-inner">
       <a class="brand" href="/" data-home-link>
         <img class="brand-wordmark" src="/assets/homeflavor-logo.png" width="185" height="29" alt="HomeFlavor">

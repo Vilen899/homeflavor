@@ -15,8 +15,11 @@ const familyPackSizes = [5, 10, 20];
 const familyPackLanguages = ['en', ...translationLanguages];
 const familyChoiceLabels = { grill: 'Grill', khachapuri: 'Khachapuri', salad: 'Salad' };
 const suggestedDishCategories = ['Mains', 'Bakery & Desserts', 'Breads', 'Sides', 'Ready to Cook'];
+const maxSocialLinks = 10;
 const views = ['overview', 'orders', 'menu', 'storefront', 'settings'];
 const settingsForm = $('#settings-form');
+const socialLinkRows = $('#social-link-rows');
+const addSocialLink = $('#add-social-link');
 const passwordForm = $('#password-form');
 const familyPackForm = $('#family-pack-form');
 const storefrontForm = $('#storefront-form');
@@ -1080,10 +1083,84 @@ familyPackForm.addEventListener('submit', async event => {
   }
 });
 
+function socialLinkRow(link = {}) {
+  const row = $('#social-link-template').content.firstElementChild.cloneNode(true);
+  $('[data-social-label]', row).value = link.label ?? '';
+  $('[data-social-url]', row).value = link.url ?? '';
+  return row;
+}
+
+function updateSocialLinkRows() {
+  const rows = [...socialLinkRows.children];
+  rows.forEach((row, index) => {
+    row.setAttribute('aria-label', 'Additional social link ' + (index + 1));
+    $('[data-remove-social-link]', row).setAttribute('aria-label', 'Remove link ' + (index + 1));
+  });
+  socialLinkRows.hidden = !rows.length;
+  addSocialLink.disabled = rows.length >= maxSocialLinks || settingsForm.dataset.busy === 'true';
+}
+
+function readSocialLinks() {
+  return [...socialLinkRows.children].map(row => ({
+    label: $('[data-social-label]', row).value.trim(),
+    url: $('[data-social-url]', row).value.trim(),
+  })).filter(link => link.label || link.url);
+}
+
+function validateSocialLinks() {
+  const error = $('#social-links-error');
+  notice(error);
+  for (const row of socialLinkRows.children) {
+    const label = $('[data-social-label]', row);
+    const url = $('[data-social-url]', row);
+    const name = label.value.trim();
+    const address = url.value.trim();
+    if (!name && !address) continue;
+    if (!name || name.length > 40) {
+      notice(error, 'Enter a link name of up to 40 characters.', true);
+      label.focus();
+      return false;
+    }
+    try {
+      const parsed = new URL(address);
+      if (/^https:\/\//i.test(address) && address.length <= 500 && parsed.href.length <= 500
+        && !parsed.username && !parsed.password) continue;
+    } catch {
+      // An incomplete or relative URL uses the same field message.
+    }
+    notice(error, 'Enter a complete HTTPS link of up to 500 characters.', true);
+    url.focus();
+    return false;
+  }
+  return true;
+}
+
+addSocialLink.addEventListener('click', () => {
+  if (addSocialLink.disabled) return;
+  const row = socialLinkRow();
+  socialLinkRows.append(row);
+  updateSocialLinkRows();
+  $('[data-social-label]', row).focus();
+});
+
+socialLinkRows.addEventListener('click', event => {
+  const button = event.target.closest('[data-remove-social-link]');
+  if (!button) return;
+  const row = button.closest('[data-social-link]');
+  const neighbor = row.nextElementSibling || row.previousElementSibling;
+  row.remove();
+  notice($('#social-links-error'));
+  updateSocialLinkRows();
+  (neighbor ? $('[data-social-label]', neighbor) : addSocialLink).focus();
+});
+
+socialLinkRows.addEventListener('input', () => notice($('#social-links-error')));
+
 function readSettingsForm() {
   const values = Object.fromEntries(new FormData(settingsForm));
   values.deliveryCities = values.deliveryCities.split(/[\n,]+/).map(city => city.trim()).filter(Boolean);
   values.ordersPaused = settingsForm.elements.ordersPaused.checked;
+  values.socialLinks = readSocialLinks();
   for (const name of deliveryMinimumFields) {
     values[name] = Math.round(settingsForm.elements[name].valueAsNumber * 100);
   }
@@ -1091,13 +1168,17 @@ function readSettingsForm() {
 }
 
 function renderSettings() {
-  for (const field of $$('input,textarea', settingsForm)) {
+  for (const field of $$('input[name],textarea[name]', settingsForm)) {
     const value = state.settings[field.name];
     if (field.type === 'checkbox') field.checked = Boolean(value);
     else if (field.name === 'deliveryCities') field.value = Array.isArray(value) ? value.join('\n') : '';
     else if (deliveryMinimumFields.includes(field.name)) field.value = Number.isInteger(value) ? (value / 100).toFixed(2) : '';
     else field.value = value ?? '';
   }
+  const links = Array.isArray(state.settings.socialLinks) ? state.settings.socialLinks : [];
+  socialLinkRows.replaceChildren(...links.map(socialLinkRow));
+  updateSocialLinkRows();
+  notice($('#social-links-error'));
   savedSettings = readSettingsForm();
 }
 
@@ -1105,6 +1186,7 @@ settingsForm.addEventListener('submit', async event => {
   event.preventDefault();
   const errorNotice = $('#settings-error');
   notice(errorNotice);
+  if (!validateSocialLinks()) return;
   const values = readSettingsForm();
   if (values.deliveryCities.length > 50 || values.deliveryCities.some(city => city.length > 100)) {
     notice(errorNotice, 'Enter up to 50 cities, with up to 100 characters per city.', true);
@@ -1121,6 +1203,7 @@ settingsForm.addEventListener('submit', async event => {
   }
   const changes = Object.fromEntries(Object.entries(values).filter(([key, value]) => {
     if (key === 'deliveryCities') return value.join('\n') !== savedSettings.deliveryCities?.join('\n');
+    if (key === 'socialLinks') return JSON.stringify(value) !== JSON.stringify(savedSettings.socialLinks);
     return value !== savedSettings[key];
   }));
   if (!Object.keys(changes).length) {
@@ -1138,6 +1221,7 @@ settingsForm.addEventListener('submit', async event => {
     adminError(error, errorNotice);
   } finally {
     markBusy(settingsForm, false);
+    updateSocialLinkRows();
   }
 });
 

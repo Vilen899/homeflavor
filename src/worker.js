@@ -34,6 +34,7 @@ const DEFAULT_SETTINGS = {
   whatsapp: '',
   instagram: '',
   facebook: '',
+  socialLinks: [],
   domain: '',
   locale: 'en-US',
   fulfillment: 'Delivery by arrangement',
@@ -379,6 +380,18 @@ function normalizeFacebook(value) {
   return url.href
 }
 
+function normalizeSocialLinks(value) {
+  if (!Array.isArray(value) || value.length > 10) throw invalid('Enter up to 10 social links.')
+  return value.map((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw invalid('Enter a valid social link.')
+    const label = boundedText(entry.label, 'Social link label', 40, { required: true })
+    const input = boundedText(entry.url, 'Social link URL', 500, { required: true })
+    if (!/^https:\/\//i.test(input)) throw invalid('Enter a valid HTTPS social link URL.')
+    const url = optionalHttps(input, 'social link URL').href
+    return { label, url: boundedText(url, 'Social link URL', 500) }
+  })
+}
+
 function validateTranslations(data, current = {}, fields) {
   if (data === undefined) return current
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw invalid('Enter valid translations.')
@@ -486,6 +499,7 @@ async function validateSettings(data, current) {
     whatsapp,
     instagram: normalizeInstagram(field('instagram', 'Instagram profile', 150)),
     facebook: normalizeFacebook(field('facebook', 'Facebook page URL', 220)),
+    socialLinks: Object.hasOwn(data, 'socialLinks') ? normalizeSocialLinks(data.socialLinks) : current.socialLinks,
     domain: normalizeDomain(field('domain', 'Domain', 220)),
     locale,
     fulfillment: field('fulfillment', 'Delivery details', 220),
