@@ -1280,7 +1280,7 @@ const escapeMarkup = (value) => String(value).replace(/[&<>"']/g, (symbol) => ({
 
 function localePath(language, family = 'home') {
   const prefix = language === 'en' ? '' : `/${language}`
-  return (prefix + (family === 'events' ? '/events' : '')) || '/'
+  return (prefix + (family === 'home' ? '' : `/${family}`)) || '/'
 }
 
 function canonicalUrl(settings, env, language = 'en', family = 'home') {
@@ -1315,7 +1315,7 @@ function menuGroups(items) {
   return [...groups].filter(([, dishes]) => dishes.length)
 }
 
-function kitchenSchema(settings, items, canonical, language, dictionary, family) {
+function kitchenSchema(settings, items, canonical, language, dictionary, family, pageMetadata) {
   const origin = new URL(canonical).origin
   const sameAs = [
     settings.instagram && `https://www.instagram.com/${settings.instagram}/`,
@@ -1384,7 +1384,20 @@ function kitchenSchema(settings, items, canonical, language, dictionary, family)
     areaServed,
   })
   const events = service('events', dictionary.seo?.cateringService || 'Armenian food for events', 'events')
-  const graph = [kitchen, events]
+  const graph = family === 'about' ? [kitchen] : [kitchen, events]
+  if (family === 'about') {
+    graph.push({
+      '@type': 'AboutPage', '@id': `${canonical}#about`, url: canonical, inLanguage: language,
+      name: pageMetadata.title, description: pageMetadata.description, mainEntity: { '@id': kitchen['@id'] },
+    })
+    graph.push({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: { en: 'Home', hy: 'Գլխավոր', ru: 'Главная' }[language], item: origin + localePath(language) },
+        { '@type': 'ListItem', position: 2, name: dictionary.ui?.['About us'] || 'About us', item: canonical },
+      ],
+    })
+  }
   if (family === 'home') {
     graph.push(service('delivery', dictionary.seo?.deliveryService || 'Armenian food delivery', 'home'))
   }
@@ -1493,31 +1506,77 @@ function storefrontImageAlt(settings, key, seo = {}) {
     : interpolate(seo.ogCustomImageAlt || 'Armenian home cooking from {brand}', settings)
 }
 
-function quickContactsMarkup(template, settings) {
+function contactMarkup(template, settings, dictionary) {
   const phoneDigits = (value) => {
     const digits = typeof value === 'string' ? value.replace(/[+\s().-]/g, '') : ''
     return /^[1-9]\d{7,14}$/.test(digits) ? digits : ''
   }
+  const httpsUrl = (value) => {
+    try {
+      const url = new URL(value)
+      return url.protocol === 'https:' && !url.username && !url.password ? url : null
+    } catch {
+      return null
+    }
+  }
+  const show = (tag) => tag.replace(/\shidden(?=\s|>)/, '')
+  const linked = (tag, href) => show(tag).replace(/>$/, () => ` href="${escapeMarkup(href)}">`)
+  const phoneLabel = (digits) => digits ? '+' + digits.replace(/^1(\d{3})(\d{3})(\d{4})$/, '1 ($1) $2-$3') : ''
   const whatsapp = phoneDigits(settings.whatsapp)
   const phone = phoneDigits(settings.phone) || whatsapp
-  const email = typeof settings.email === 'string' ? settings.email.trim() : ''
-  const instagram = typeof settings.instagram === 'string' ? settings.instagram.trim().replace(/^@/, '') : ''
+  const rawEmail = typeof settings.email === 'string' ? settings.email.trim() : ''
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) ? rawEmail : ''
+  const handle = typeof settings.instagram === 'string' ? settings.instagram.trim().replace(/^@/, '') : ''
+  const instagram = /^[A-Za-z0-9_.]{1,30}$/.test(handle) ? handle : ''
+  const facebook = httpsUrl(settings.facebook)
+  const call = phone && `tel:+${phone}`
   const links = {
-    phone: phone && `tel:+${phone}`,
-    whatsapp: whatsapp && `https://wa.me/${whatsapp}`,
-    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? `mailto:${encodeURIComponent(email).replace('%40', '@')}` : '',
-    instagram: /^[A-Za-z0-9_.]{1,30}$/.test(instagram) ? `https://www.instagram.com/${instagram}/` : '',
+    'quick-contact-phone': call,
+    'quick-contact-whatsapp': whatsapp && `https://wa.me/${whatsapp}`,
+    'footer-phone': call,
+    'footer-contact-invite': call,
+    'footer-whatsapp': whatsapp && `https://wa.me/${whatsapp}`,
+    'footer-email': email && `mailto:${encodeURIComponent(email).replace('%40', '@')}`,
+    'footer-instagram': instagram && `https://www.instagram.com/${instagram}/`,
+    'footer-facebook': facebook && ['facebook.com', 'www.facebook.com', 'm.facebook.com'].includes(facebook.hostname) ? facebook.href : '',
   }
-  if (!Object.values(links).some(Boolean)) return template
+  const labels = {
+    'footer-phone': phoneLabel(phone),
+    'footer-whatsapp': phoneLabel(whatsapp),
+    'footer-email': email,
+    'footer-instagram': instagram && `@${instagram}`,
+  }
+  const extraTemplate = template.match(/<template id="footer-contact-extra">\s*(<a\b[\s\S]*?<\/a>)/)?.[1]
+  const extraLinks = extraTemplate && Array.isArray(settings.socialLinks)
+    ? settings.socialLinks.flatMap((entry) => {
+      const label = typeof entry?.label === 'string' ? entry.label.trim() : ''
+      const url = httpsUrl(entry?.url)
+      if (!label || !url) return []
+      return [extraTemplate.replace(/<a\b[^>]*>/, (tag) => linked(tag, url.href))
+        .replace(/(<span class="footer-contact-label">)[^<]*/, (_, tag) => tag + escapeMarkup(label))]
+    }).join('\n')
+    : ''
+  if (!extraLinks && !Object.values(links).some(Boolean)) return template
   return template
-    .replace(/<nav\b[^>]*\bid="quick-contacts"[^>]*>/, tag => tag.replace(/\s+hidden(?=\s|>)/, ''))
-    .replace(/<a\b[^>]*\bid="quick-contact-(phone|whatsapp|email|instagram)"[^>]*>/g, (tag, channel) =>
-      links[channel] ? tag.replace(/\s+hidden(?=\s|>)/, ` href="${escapeMarkup(links[channel])}"`) : tag,
-    )
+    .replace(/<(?:nav|section)\b[^>]*\bid="(?:quick-contacts|footer-contact)"[^>]*>/g, show)
+    .replace(/<a\b[^>]*\bid="([^"]+)"[^>]*>[\s\S]*?<\/a>/g, (element, id) => {
+      if (!Object.hasOwn(links, id) || !links[id]) return element
+      return element.replace(/<a\b[^>]*>/, (tag) => linked(tag, links[id]))
+        .replace(/(<bdi\b[^>]*class="footer-contact-value"[^>]*>)[^<]*/, (_, tag) => tag + escapeMarkup(labels[id] || ''))
+    })
+    .replace(/(<bdi id="quick-contact-number"[^>]*>)[^<]*/, (_, tag) => tag + escapeMarkup(phoneLabel(phone)))
+    .replace(/(<p\b[^>]*\bid="quick-contact-note"[^>]*>)[^<]*/, (element, tag) => {
+      if (!phone) return element
+      const key = whatsapp ? 'For custom orders, call us by phone or on WhatsApp.' : 'Call us to discuss a custom order.'
+      return show(tag).replace(/data-i18n="[^"]*"/, () => `data-i18n="${escapeMarkup(key)}"`)
+        + escapeMarkup(dictionary.ui?.[key] || key)
+    })
+    .replace(/<span\b[^>]*\bid="footer-contact-fallback"[^>]*>/, (tag) => phone ? tag : show(tag))
+    .replace('<template id="footer-contact-extra">', () => extraLinks + '<template id="footer-contact-extra">')
 }
 
 function storefrontMarkup(template, settings, dictionary) {
-  return quickContactsMarkup(template, settings)
+  return contactMarkup(template, settings, dictionary)
     .replace(/(<span data-brand>)[^<]*/g, (_, tag) => tag + escapeMarkup(settings.brand))
     .replace(/(<p id="footer-tagline">)[^<]*/, (_, tag) => tag + escapeMarkup(settings.tagline))
     .replace(/(<h3 id="(local|other)-delivery-minimum"[^>]*>)[^<]*/g, (_, tag, tier) => {
@@ -1577,6 +1636,9 @@ function localizeMarkup(template, language, dictionary, family) {
     .replace(/<a\b[^>]*\bdata-home-link\b[^>]*>/g, (tag) =>
       tag.replace(/href="[^"?#]*([?#][^"]*)?"/, (_, suffix = '') => `href="${localePath(language)}${suffix}"`),
     )
+    .replace(/<a\b[^>]*\bdata-about-link\b[^>]*>/g, (tag) =>
+      tag.replace(/href="[^"#?]*([?#][^"]*)?"/, (_, suffix = '') => `href="${localePath(language, 'about')}${suffix}"`),
+    )
     .replace(/(<[a-z][a-z\d-]*\b[^>]*\bid="current-language"[^>]*>)[^<]*/i, (_, open) => open + language.toUpperCase())
 }
 
@@ -1584,23 +1646,24 @@ function seoHtml(template, settings, items, canonical, origin, language, diction
   const events = family === 'events'
   const area = [settings.city, settings.state].filter(Boolean).join(', ')
   const seo = dictionary.seo || {}
-  const titleKey = events ? 'cateringTitle' : 'title'
-  const descriptionKey = events ? 'cateringDescription' : 'description'
+  const about = family === 'about'
+  const titleKey = about ? 'aboutTitle' : events ? 'cateringTitle' : 'title'
+  const descriptionKey = about ? 'aboutDescription' : events ? 'cateringDescription' : 'description'
   const location = area ? ' in {location}' : ''
   const title = interpolate(
-    seo[titleKey + (area ? 'WithLocation' : '')] ||
-      (events ? `{brand} | Order Armenian Food for Your Event${location}` : `{brand} | Armenian Food Delivery and Event Orders${location}`),
+    seo[titleKey + (area && !about ? 'WithLocation' : '')] ||
+      (about ? 'About {brand} | Armenian Home Cooking' : events ? `{brand} | Order Armenian Food for Your Event${location}` : `{brand} | Armenian Food Delivery and Event Orders${location}`),
     { brand: settings.brand, location: area },
   )
   const description = interpolate(
-    seo[descriptionKey + (area ? 'WithLocation' : '')] ||
-      (events
+    seo[descriptionKey + (area && !about ? 'WithLocation' : '')] ||
+      (about ? 'Meet the Armenian home kitchen behind {brand}. Explore home-cooked meals, family orders and dishes for celebrations.' : events
         ? `Request homemade Armenian food from {brand}${location} for a party, family gathering or group event.`
         : `Order homemade Armenian food for delivery from {brand}${location}, or request a quote for your next event.`),
     { brand: settings.brand, location: area },
   )
   const cities = settings.deliveryCities?.join(', ')
-  const localDescription = cities && !area ? description + ' ' + ({en:'Delivery',hy:'Առաքում',ru:'Доставка'})[language] + ': ' + cities + '.' : description
+  const localDescription = cities && !area && !about ? description + ' ' + ({en:'Delivery',hy:'Առաքում',ru:'Доставка'})[language] + ': ' + cities + '.' : description
   const canonicalMarkup = canonical
     ? [
       `<link rel="canonical" href="${escapeMarkup(canonical)}">`,
@@ -1608,10 +1671,10 @@ function seoHtml(template, settings, items, canonical, origin, language, diction
       `<meta property="og:url" content="${escapeMarkup(canonical)}">`,
     ].join('\n')
     : '<meta name="robots" content="noindex, nofollow">'
-  const image = escapeMarkup(new URL(events ? '/assets/catering-table.webp' : settings.heroImage, canonical || origin).href)
+  const image = escapeMarkup(new URL(events ? '/assets/catering-table.webp' : settings[about ? 'storyImage' : 'heroImage'], canonical || origin).href)
   const imageAlt = events
     ? seo.cateringImageAlt || 'Armenian dishes laid out on a table for a gathering'
-    : storefrontImageAlt(settings, 'heroImage', seo)
+    : storefrontImageAlt(settings, about ? 'storyImage' : 'heroImage', seo)
   const shareMarkup = [
     `<meta property="og:site_name" content="${escapeMarkup(settings.brand)}">`,
     `<meta property="og:locale" content="${{ en: 'en_US', hy: 'hy_AM', ru: 'ru_RU' }[language]}">`,
@@ -1625,7 +1688,7 @@ function seoHtml(template, settings, items, canonical, origin, language, diction
     .replace(/<meta property="og:title" content="[^"]*">/, () => `<meta property="og:title" content="${escapeMarkup(title)}">`)
     .replace(/<meta property="og:description" content="[^"]*">/, () => `<meta property="og:description" content="${escapeMarkup(localDescription)}">`)
     .replace('<!-- store-canonical -->', () => `${canonicalMarkup}\n${shareMarkup}`)
-    .replace('<!-- store-schema -->', () => canonical ? kitchenSchema(settings, items, canonical, language, dictionary, family) : '')
+    .replace('<!-- store-schema -->', () => canonical ? kitchenSchema(settings, items, canonical, language, dictionary, family, { title, description: localDescription }) : '')
     .replace(/<!-- store-menu-start -->[\s\S]*?<!-- store-menu-end -->/, () => menuMarkup(items, dictionary))
     .replace(/<!-- store-family-start -->[\s\S]*?<!-- store-family-end -->/, () => homeFamilyPackMarkup(settings.familyPacks, dictionary, settings.familyChoiceGroups))
 }
@@ -1678,8 +1741,9 @@ async function handlePage(request, env, path) {
   const head = request.method === 'HEAD'
   if (request.method !== 'GET' && !head) return plain('Method not allowed.', undefined, 405)
   const legacyEventRoute = path.match(/^\/(?:(hy|ru)\/)?catering(?:\/|\.html)?$/)
-  if (legacyEventRoute) {
-    const destination = localePath(normalizeLanguage(legacyEventRoute[1]), 'events')
+  const aboutFile = path.match(/^\/(?:(hy|ru)\/)?about\.html$/)
+  if (legacyEventRoute || aboutFile) {
+    const destination = localePath(normalizeLanguage((legacyEventRoute || aboutFile)[1]), aboutFile ? 'about' : 'events')
     return new Response(null, {
       status: 308,
       headers: { Location: destination + new URL(request.url).search },
@@ -1696,7 +1760,7 @@ async function handlePage(request, env, path) {
         : 'User-agent: *\nDisallow: /\n')
     }
     if (!canonical) return plain(head ? null : 'Sitemap unavailable.', undefined, 404)
-    const entries = ['home', 'events'].map((family) => {
+    const entries = ['home', 'events', 'about'].map((family) => {
       const alternates = languageAlternates(canonical, family)
       const links = alternates.map(([locale, url]) =>
         `<xhtml:link rel="alternate" hreflang="${locale}" href="${escapeMarkup(url)}"/>`,
@@ -1715,17 +1779,20 @@ async function handlePage(request, env, path) {
     return withRobots(page, head ? null : page.body)
   }
   const homeRoute = path.match(/^\/(?:(hy|ru)\/?|index\.html)?$/)
-  const eventRoute = path.match(/^\/(?:(hy|ru)\/)?events\/?$/)
-  const pageRoute = eventRoute || homeRoute
+  const subpageRoute = path.match(/^\/(?:(hy|ru)\/)?(events|about)\/?$/)
+  const pageRoute = subpageRoute || homeRoute
   if (pageRoute) {
-    const family = eventRoute ? 'events' : 'home'
-    const page = await fetchAsset(request, env, eventRoute ? '/catering.html' : '/index.html')
+    const family = subpageRoute?.[2] || 'home'
+    const assets = { home: '/index.html', events: '/catering.html', about: '/about.html' }
+    const page = await fetchAsset(request, env, assets[family])
     if (!page.ok) return page
     const language = normalizeLanguage(pageRoute[1])
     const [store, dictionary] = await Promise.all([
       env.DB
-        ? readStore(env.DB, env)
-        : { settings: DEFAULT_SETTINGS, items: STARTER_MENU },
+        ? family === 'about'
+          ? readSettings(env.DB).then(settings => ({ settings: presentedSettings(settings, env), items: [] }))
+          : readStore(env.DB, env)
+        : { settings: DEFAULT_SETTINGS, items: family === 'about' ? [] : STARTER_MENU },
       localeDictionary(request, env, language),
     ])
     const { settings, items } = localizeStore(store, language, dictionary)

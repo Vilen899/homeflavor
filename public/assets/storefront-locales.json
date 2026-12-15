@@ -243,7 +243,15 @@
       "Close pack customization": "Փակել հավաքածուի ընտրության պատուհանը",
       "Illustrative photo of {name}": "Օրինակային լուսանկար՝ {name}",
       "A saved family pack selection is no longer available. Customize the pack again.": "Ընտանեկան հավաքածուի պահված տարբերակն այլևս հասանելի չէ։ Կրկին ընտրեք հավաքածուի կազմը։",
-      "{group}: {choice}": "{group}՝ {choice}"
+      "{group}: {choice}": "{group}՝ {choice}",
+      "Contacts": "Կապ",
+      "About us": "Մեր մասին",
+      "For your table": "Ձեր սեղանի համար",
+      "Everyday meals": "Առօրյա ուտեստներ",
+      "Choose individual Armenian dishes or a family pack for 5, 10 or 20 people.": "Ընտրեք առանձին հայկական ուտեստներ կամ ընտանեկան հավաքածու՝ 5, 10 կամ 20 հոգու համար։",
+      "Food for gatherings": "Ուտեստներ հավաքույթների համար",
+      "Tell us your date, guest count and delivery ZIP code so we can plan the dishes and portions with you.": "Նշեք միջոցառման ամսաթիվը, հյուրերի քանակն ու առաքման փոստային ինդեքսը, և միասին կընտրենք ուտեստներն ու չափաբաժինները։",
+      "For custom orders, call us by phone or on WhatsApp.": "Անհատական պատվերների համար զանգահարեք հեռախոսով կամ WhatsApp-ով։"
     },
     "categories": {
       "Mains": "Հիմնական ուտեստներ",
@@ -305,7 +313,9 @@
       "cateringDescriptionWithLocation": "Պատվիրեք հայկական տնական ուտեստներ տոների ու միջոցառումների համար ({location})։ {brand} խոհանոցի հետ համաձայնեցրեք ճաշացանկն ու առաքումը։",
       "cateringService": "Հայկական ուտեստների պատրաստում և առաքում միջոցառումների համար",
       "deliveryService": "Հայկական ուտեստների առաքում",
-      "cateringImageAlt": "Միջոցառման սեղան՝ հայկական ուտեստներով"
+      "cateringImageAlt": "Միջոցառման սեղան՝ հայկական ուտեստներով",
+      "aboutTitle": "{brand} | Մեր հայկական տնական խոհանոցի մասին",
+      "aboutDescription": "Ծանոթացեք {brand} հայկական տնական խոհանոցին։ Պատրաստում ենք առօրյա ուտեստներ, ընտանեկան հավաքածուներ և պատվերներ միջոցառումների համար։"
     },
     "order": {
       "greeting": "Բարև ձեզ, {brand}։ Ցանկանում եմ ուղարկել {number} պատվերի հայտը։",
@@ -579,7 +589,15 @@
       "Close pack customization": "Закрыть выбор состава набора",
       "Illustrative photo of {name}": "Иллюстративное фото: {name}",
       "A saved family pack selection is no longer available. Customize the pack again.": "Сохранённый вариант семейного набора больше недоступен. Выберите состав набора заново.",
-      "{group}: {choice}": "{group}: {choice}"
+      "{group}: {choice}": "{group}: {choice}",
+      "Contacts": "Контакты",
+      "About us": "О нас",
+      "For your table": "Для вашего стола",
+      "Everyday meals": "Блюда на каждый день",
+      "Choose individual Armenian dishes or a family pack for 5, 10 or 20 people.": "Выберите отдельные армянские блюда или семейный набор на 5, 10 или 20 человек.",
+      "Food for gatherings": "Для праздников и встреч",
+      "Tell us your date, guest count and delivery ZIP code so we can plan the dishes and portions with you.": "Сообщите дату, число гостей и почтовый индекс доставки. Вместе подберём блюда и порции.",
+      "For custom orders, call us by phone or on WhatsApp.": "Для индивидуальных заказов позвоните по телефону или через WhatsApp."
     },
     "categories": {
       "Mains": "Основные блюда",
@@ -641,7 +659,9 @@
       "cateringDescriptionWithLocation": "Домашние армянские блюда с доставкой на семейные праздники и большие мероприятия ({location}). Согласуйте меню и доставку с {brand}.",
       "cateringService": "Армянские блюда с доставкой для мероприятий",
       "deliveryService": "Доставка армянской еды",
-      "cateringImageAlt": "Стол с армянскими блюдами для праздника"
+      "cateringImageAlt": "Стол с армянскими блюдами для праздника",
+      "aboutTitle": "{brand} | О нашей армянской кухне",
+      "aboutDescription": "Познакомьтесь с домашней кухней {brand}. Мы готовим армянские блюда на каждый день, семейные наборы и заказы для праздников."
     },
     "order": {
       "greeting": "Здравствуйте, {brand}! Хочу сделать заказ {number}.",

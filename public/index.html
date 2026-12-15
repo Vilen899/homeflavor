@@ -49,6 +49,7 @@
         <a href="#family-orders" data-i18n="Family orders">Family orders</a>
         <a href="/events" data-event-link data-i18n="Events">Events</a>
         <a href="#how-to-order" data-i18n="Delivery">Delivery</a>
+        <a href="/about" data-about-link data-i18n="About us">About us</a>
       </nav>
       <div class="header-actions">
         <details class="language-switcher">
@@ -69,25 +70,60 @@
     </div>
   </header>
 
-  <nav class="quick-contacts" id="quick-contacts" aria-labelledby="quick-contacts-label" hidden>
+  <section class="quick-contacts" id="quick-contacts" aria-label="Contacts" data-i18n-label="Contacts" hidden>
     <div class="wrap quick-contacts-inner">
-      <span class="quick-contacts-label" id="quick-contacts-label" data-i18n="Contact">Contact</span>
+      <p class="quick-contact-note" id="quick-contact-note" data-i18n="For custom orders, call us by phone or on WhatsApp." hidden>For custom orders, call us by phone or on WhatsApp.</p>
       <div class="quick-contacts-links">
-        <a class="quick-contact-link" id="quick-contact-phone" hidden>
-          <svg class="icon quick-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-phone"></use></svg><span data-i18n="Phone">Phone</span>
+        <a class="quick-contact-link quick-contact-call" id="quick-contact-phone" hidden>
+          <svg class="icon quick-contact-icon" aria-hidden="true"><use href="#contact-icon-phone"></use></svg><span class="visually-hidden" data-i18n="Phone">Phone</span>
+          <bdi id="quick-contact-number" dir="ltr"></bdi>
         </a>
         <a class="quick-contact-link" id="quick-contact-whatsapp" hidden target="_blank" rel="noopener noreferrer">
-          <svg class="icon quick-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-whatsapp"></use></svg><span data-i18n="WhatsApp">WhatsApp</span>
+          <svg class="icon quick-contact-icon" aria-hidden="true"><use href="#contact-icon-whatsapp"></use></svg><span data-i18n="WhatsApp">WhatsApp</span>
         </a>
-        <a class="quick-contact-link" id="quick-contact-email" hidden>
-          <svg class="icon quick-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-email"></use></svg><span data-i18n="Email">Email</span>
-        </a>
-        <a class="quick-contact-link" id="quick-contact-instagram" hidden target="_blank" rel="noopener noreferrer">
-          <svg class="icon quick-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-instagram"></use></svg><span data-i18n="Instagram">Instagram</span>
-        </a>
+        <details class="contact-disclosure">
+          <summary class="quick-contact-link" data-i18n="Contacts">Contacts</summary>
+          <section class="footer-contact contact-panel" id="footer-contact" aria-labelledby="footer-contact-title" hidden>
+            <div class="footer-contact-copy">
+              <h2 id="footer-contact-title" data-i18n="Contact the kitchen">Contact the kitchen</h2>
+              <p>
+                <a class="footer-contact-invite" id="footer-contact-invite" data-i18n="Call us to discuss a custom order." hidden>Call us to discuss a custom order.</a>
+                <span id="footer-contact-fallback" data-i18n="Get in touch to discuss a custom order." hidden>Get in touch to discuss a custom order.</span>
+              </p>
+            </div>
+            <div class="footer-contact-links">
+              <a class="footer-contact-link" id="footer-phone" hidden>
+                <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-phone"></use></svg>
+                <span><span class="footer-contact-label" data-i18n="Phone">Phone</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
+              </a>
+              <a class="footer-contact-link" id="footer-whatsapp" hidden target="_blank" rel="noopener noreferrer">
+                <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-whatsapp"></use></svg>
+                <span><span class="footer-contact-label" data-i18n="WhatsApp">WhatsApp</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
+              </a>
+              <a class="footer-contact-link" id="footer-email" hidden>
+                <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-email"></use></svg>
+                <span><span class="footer-contact-label" data-i18n="Email">Email</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
+              </a>
+              <a class="footer-contact-link" id="footer-instagram" hidden target="_blank" rel="noopener noreferrer">
+                <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-instagram"></use></svg>
+                <span><span class="footer-contact-label" data-i18n="Instagram">Instagram</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
+              </a>
+              <a class="footer-contact-link" id="footer-facebook" hidden target="_blank" rel="noopener noreferrer">
+                <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.1 21v-8h2.7l.4-3.1h-3.1V8.1c0-.9.3-1.4 1.6-1.4h1.7V3.9a20 20 0 0 0-2.5-.2c-2.5 0-4.2 1.5-4.2 4.2v2H8v3.1h2.7v8"/></svg>
+                <span class="footer-contact-label" data-i18n="Facebook">Facebook</span>
+              </a>
+              <template id="footer-contact-extra">
+                <a class="footer-contact-link" data-footer-extra target="_blank" rel="noopener noreferrer">
+                  <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 13.8 14 10m-5 7.3-1 1a3.5 3.5 0 0 1-5-5l3.3-3.2a3.5 3.5 0 0 1 5-.1m2.4 4 3.3-3.3a3.5 3.5 0 0 0-5-5L11 6.8"/></svg>
+                  <span class="footer-contact-label"></span>
+                </a>
+              </template>
+            </div>
+          </section>
+        </details>
       </div>
     </div>
-  </nav>
+  </section>
 
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
@@ -186,6 +222,7 @@
           <h2 id="kitchen-title"><span data-setting="storyTitle"><!-- store-story-title -->There’s room<!-- /store-story-title --></span> <em data-setting="storyAccent"><!-- store-story-accent -->at our table.<!-- /store-story-accent --></em></h2>
           <p class="story-description" data-setting="storyDescription"><!-- store-story-description -->In an Armenian home, there’s always another plate to set out. Our home kitchen cooks Armenian favorites for everyday delivery and gatherings.<!-- /store-story-description --></p>
           <p id="kitchen-location" class="location" hidden><svg class="icon" aria-hidden="true"><use href="#icon-pin"></use></svg><span></span></p>
+          <a class="about-card-link" href="/about" data-about-link data-i18n="About us">About us</a>
           <p lang="hy" class="armenian-signature" title="Enjoy your meal">Անուշ լինի։</p>
         </div>
       </div>
@@ -220,43 +257,6 @@
   </main>
 
   <footer class="site-footer">
-    <section class="wrap footer-contact" id="footer-contact" aria-labelledby="footer-contact-title" hidden>
-      <div class="footer-contact-copy">
-        <h2 id="footer-contact-title" data-i18n="Contact the kitchen">Contact the kitchen</h2>
-        <p>
-          <a class="footer-contact-invite" id="footer-contact-invite" data-i18n="Call us to discuss a custom order." hidden>Call us to discuss a custom order.</a>
-          <span id="footer-contact-fallback" data-i18n="Get in touch to discuss a custom order." hidden>Get in touch to discuss a custom order.</span>
-        </p>
-      </div>
-      <div class="footer-contact-links">
-        <a class="footer-contact-link" id="footer-phone" hidden>
-          <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-phone"></use></svg>
-          <span><span class="footer-contact-label" data-i18n="Phone">Phone</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
-        </a>
-        <a class="footer-contact-link" id="footer-whatsapp" hidden target="_blank" rel="noopener noreferrer">
-          <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-whatsapp"></use></svg>
-          <span><span class="footer-contact-label" data-i18n="WhatsApp">WhatsApp</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
-        </a>
-        <a class="footer-contact-link" id="footer-email" hidden>
-          <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-email"></use></svg>
-          <span><span class="footer-contact-label" data-i18n="Email">Email</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
-        </a>
-        <a class="footer-contact-link" id="footer-instagram" hidden target="_blank" rel="noopener noreferrer">
-          <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false"><use href="#contact-icon-instagram"></use></svg>
-          <span><span class="footer-contact-label" data-i18n="Instagram">Instagram</span><bdi class="footer-contact-value" dir="ltr"></bdi></span>
-        </a>
-        <a class="footer-contact-link" id="footer-facebook" hidden target="_blank" rel="noopener noreferrer">
-          <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.1 21v-8h2.7l.4-3.1h-3.1V8.1c0-.9.3-1.4 1.6-1.4h1.7V3.9a20 20 0 0 0-2.5-.2c-2.5 0-4.2 1.5-4.2 4.2v2H8v3.1h2.7v8"/></svg>
-          <span class="footer-contact-label" data-i18n="Facebook">Facebook</span>
-        </a>
-        <template id="footer-contact-extra">
-          <a class="footer-contact-link" data-footer-extra target="_blank" rel="noopener noreferrer">
-            <svg class="icon footer-contact-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 13.8 14 10m-5 7.3-1 1a3.5 3.5 0 0 1-5-5l3.3-3.2a3.5 3.5 0 0 1 5-.1m2.4 4 3.3-3.3a3.5 3.5 0 0 0-5-5L11 6.8"/></svg>
-            <span class="footer-contact-label"></span>
-          </a>
-        </template>
-      </div>
-    </section>
     <div class="wrap footer-inner">
       <div>
         <a class="brand" href="#top">

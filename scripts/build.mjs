@@ -43,7 +43,7 @@ function versionPageAssets(assets, page) {
 }
 
 const assets = await collectAssets('public');
-const pages = ['/index.html', '/catering.html', '/admin.html'];
+const pages = ['/index.html', '/catering.html', '/about.html', '/admin.html'];
 for (const path of [...pages, '/assets/homeflavor-logo.png', '/assets/homeflavor-mark.png']) {
   if (!assets[path]) throw new Error('Missing asset: ' + path);
 }
