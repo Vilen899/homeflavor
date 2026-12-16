@@ -1278,6 +1278,13 @@ const escapeMarkup = (value) => String(value).replace(/[&<>"']/g, (symbol) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[symbol])
 
+const PUBLIC_PAGE_ASSETS = {
+  home: '/index.html',
+  events: '/catering.html',
+  about: '/about.html',
+  delivery: '/delivery.html',
+}
+
 function localePath(language, family = 'home') {
   const prefix = language === 'en' ? '' : `/${language}`
   return (prefix + (family === 'home' ? '' : `/${family}`)) || '/'
@@ -1383,23 +1390,31 @@ function kitchenSchema(settings, items, canonical, language, dictionary, family,
     url: origin + localePath(language, page),
     areaServed,
   })
-  const events = service('events', dictionary.seo?.cateringService || 'Armenian food for events', 'events')
-  const graph = family === 'about' ? [kitchen] : [kitchen, events]
+  const graph = [kitchen]
+  if (family === 'home' || family === 'events') {
+    graph.push(service('events', dictionary.seo?.cateringService || 'Armenian food for events', 'events'))
+  }
+  if (family === 'home' || family === 'delivery') {
+    graph.push({
+      ...service('delivery', dictionary.seo?.deliveryService || 'Armenian food delivery', 'delivery'),
+      '@id': `${origin}/#delivery`,
+    })
+  }
   if (family === 'about') {
     graph.push({
       '@type': 'AboutPage', '@id': `${canonical}#about`, url: canonical, inLanguage: language,
       name: pageMetadata.title, description: pageMetadata.description, mainEntity: { '@id': kitchen['@id'] },
     })
+  }
+  if (family === 'about' || family === 'delivery') {
+    const label = family === 'about' ? 'About us' : 'Delivery'
     graph.push({
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: { en: 'Home', hy: 'Գլխավոր', ru: 'Главная' }[language], item: origin + localePath(language) },
-        { '@type': 'ListItem', position: 2, name: dictionary.ui?.['About us'] || 'About us', item: canonical },
+        { '@type': 'ListItem', position: 2, name: dictionary.ui?.[label] || label, item: canonical },
       ],
     })
-  }
-  if (family === 'home') {
-    graph.push(service('delivery', dictionary.seo?.deliveryService || 'Armenian food delivery', 'home'))
   }
   const schema = { '@context': 'https://schema.org', '@graph': graph }
   return `<script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>`
@@ -1639,6 +1654,9 @@ function localizeMarkup(template, language, dictionary, family) {
     .replace(/<a\b[^>]*\bdata-about-link\b[^>]*>/g, (tag) =>
       tag.replace(/href="[^"#?]*([?#][^"]*)?"/, (_, suffix = '') => `href="${localePath(language, 'about')}${suffix}"`),
     )
+    .replace(/<a\b[^>]*\bdata-delivery-link\b[^>]*>/g, (tag) =>
+      tag.replace(/href="[^"?#]*([?#][^"]*)?"/, (_, suffix = '') => `href="${localePath(language, 'delivery')}${suffix}"`),
+    )
     .replace(/(<[a-z][a-z\d-]*\b[^>]*\bid="current-language"[^>]*>)[^<]*/i, (_, open) => open + language.toUpperCase())
 }
 
@@ -1647,23 +1665,34 @@ function seoHtml(template, settings, items, canonical, origin, language, diction
   const area = [settings.city, settings.state].filter(Boolean).join(', ')
   const seo = dictionary.seo || {}
   const about = family === 'about'
-  const titleKey = about ? 'aboutTitle' : events ? 'cateringTitle' : 'title'
-  const descriptionKey = about ? 'aboutDescription' : events ? 'cateringDescription' : 'description'
+  const delivery = family === 'delivery'
+  const titleKey = { home: 'title', events: 'cateringTitle', about: 'aboutTitle', delivery: 'deliveryTitle' }[family]
+  const descriptionKey = { home: 'description', events: 'cateringDescription', about: 'aboutDescription', delivery: 'deliveryDescription' }[family]
   const location = area ? ' in {location}' : ''
+  const titleDefaults = {
+    home: `{brand} | Armenian Food Delivery and Event Orders${location}`,
+    events: `{brand} | Order Armenian Food for Your Event${location}`,
+    about: 'About {brand} | Armenian Home Cooking',
+    delivery: `Armenian Food Delivery${location} | {brand}`,
+  }
+  const descriptionDefaults = {
+    home: `Order homemade Armenian food for delivery from {brand}${location}, or request a quote for your next event.`,
+    events: `Request homemade Armenian food from {brand}${location} for a party, family gathering or group event.`,
+    about: 'Meet the Armenian home kitchen behind {brand}. Explore home-cooked meals, family orders and dishes for celebrations.',
+    delivery: `Check the delivery area and order minimums for Armenian home cooking and family packs from {brand}${location}.`,
+  }
+  const locationSuffix = area && !about ? 'WithLocation' : ''
   const title = interpolate(
-    seo[titleKey + (area && !about ? 'WithLocation' : '')] ||
-      (about ? 'About {brand} | Armenian Home Cooking' : events ? `{brand} | Order Armenian Food for Your Event${location}` : `{brand} | Armenian Food Delivery and Event Orders${location}`),
+    seo[titleKey + locationSuffix] || (delivery && seo[titleKey]) || titleDefaults[family],
     { brand: settings.brand, location: area },
   )
   const description = interpolate(
-    seo[descriptionKey + (area && !about ? 'WithLocation' : '')] ||
-      (about ? 'Meet the Armenian home kitchen behind {brand}. Explore home-cooked meals, family orders and dishes for celebrations.' : events
-        ? `Request homemade Armenian food from {brand}${location} for a party, family gathering or group event.`
-        : `Order homemade Armenian food for delivery from {brand}${location}, or request a quote for your next event.`),
+    seo[descriptionKey + locationSuffix] || (delivery && seo[descriptionKey]) || descriptionDefaults[family],
     { brand: settings.brand, location: area },
   )
-  const cities = settings.deliveryCities?.join(', ')
-  const localDescription = cities && !area && !about ? description + ' ' + ({en:'Delivery',hy:'Առաքում',ru:'Доставка'})[language] + ': ' + cities + '.' : description
+  const cities = (delivery ? settings.deliveryCities?.slice(0, 3) : settings.deliveryCities)?.join(', ')
+  const includeCities = cities && !area && !about && (!delivery || language === 'en')
+  const localDescription = includeCities ? description + ' ' + ({en:'Delivery',hy:'Առաքում',ru:'Доставка'})[language] + ': ' + cities + '.' : description
   const canonicalMarkup = canonical
     ? [
       `<link rel="canonical" href="${escapeMarkup(canonical)}">`,
@@ -1741,9 +1770,9 @@ async function handlePage(request, env, path) {
   const head = request.method === 'HEAD'
   if (request.method !== 'GET' && !head) return plain('Method not allowed.', undefined, 405)
   const legacyEventRoute = path.match(/^\/(?:(hy|ru)\/)?catering(?:\/|\.html)?$/)
-  const aboutFile = path.match(/^\/(?:(hy|ru)\/)?about\.html$/)
-  if (legacyEventRoute || aboutFile) {
-    const destination = localePath(normalizeLanguage((legacyEventRoute || aboutFile)[1]), aboutFile ? 'about' : 'events')
+  const pageFile = path.match(/^\/(?:(hy|ru)\/)?(about|delivery)\.html$/)
+  if (legacyEventRoute || pageFile) {
+    const destination = localePath(normalizeLanguage((legacyEventRoute || pageFile)[1]), pageFile?.[2] || 'events')
     return new Response(null, {
       status: 308,
       headers: { Location: destination + new URL(request.url).search },
@@ -1760,7 +1789,7 @@ async function handlePage(request, env, path) {
         : 'User-agent: *\nDisallow: /\n')
     }
     if (!canonical) return plain(head ? null : 'Sitemap unavailable.', undefined, 404)
-    const entries = ['home', 'events', 'about'].map((family) => {
+    const entries = Object.keys(PUBLIC_PAGE_ASSETS).map((family) => {
       const alternates = languageAlternates(canonical, family)
       const links = alternates.map(([locale, url]) =>
         `<xhtml:link rel="alternate" hreflang="${locale}" href="${escapeMarkup(url)}"/>`,
@@ -1779,20 +1808,20 @@ async function handlePage(request, env, path) {
     return withRobots(page, head ? null : page.body)
   }
   const homeRoute = path.match(/^\/(?:(hy|ru)\/?|index\.html)?$/)
-  const subpageRoute = path.match(/^\/(?:(hy|ru)\/)?(events|about)\/?$/)
+  const subpageRoute = path.match(/^\/(?:(hy|ru)\/)?(events|about|delivery)\/?$/)
   const pageRoute = subpageRoute || homeRoute
   if (pageRoute) {
     const family = subpageRoute?.[2] || 'home'
-    const assets = { home: '/index.html', events: '/catering.html', about: '/about.html' }
-    const page = await fetchAsset(request, env, assets[family])
+    const page = await fetchAsset(request, env, PUBLIC_PAGE_ASSETS[family])
     if (!page.ok) return page
     const language = normalizeLanguage(pageRoute[1])
+    const needsMenu = family === 'home' || family === 'events'
     const [store, dictionary] = await Promise.all([
       env.DB
-        ? family === 'about'
-          ? readSettings(env.DB).then(settings => ({ settings: presentedSettings(settings, env), items: [] }))
-          : readStore(env.DB, env)
-        : { settings: DEFAULT_SETTINGS, items: family === 'about' ? [] : STARTER_MENU },
+        ? needsMenu
+          ? readStore(env.DB, env)
+          : readSettings(env.DB).then(settings => ({ settings: presentedSettings(settings, env), items: [] }))
+        : { settings: DEFAULT_SETTINGS, items: needsMenu ? STARTER_MENU : [] },
       localeDictionary(request, env, language),
     ])
     const { settings, items } = localizeStore(store, language, dictionary)

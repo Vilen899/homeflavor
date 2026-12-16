@@ -109,7 +109,8 @@ html[lang="hy"] .catering-page h2 {
 
 .catering-booking {
   padding-block: clamp(2.8rem, 6vw, 5.5rem);
-  background: var(--stone);
+  border-block: 1px solid var(--line);
+  background: radial-gradient(ellipse at 18% 5%, #e9bd98, transparent 57%), linear-gradient(135deg, var(--clay), var(--sand));
 }
 
 .catering-booking-inner {
@@ -184,7 +185,7 @@ html[lang="hy"] .catering-page h2 {
   padding: 9px 11px;
   border: 1px solid var(--field-border);
   border-radius: 8px;
-  background: #fffdf9;
+  background: var(--paper);
   color: var(--ink);
   font: 400 1rem/1.4 var(--body);
 }
